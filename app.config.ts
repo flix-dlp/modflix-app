@@ -9,11 +9,6 @@ const config: ExpoConfig = {
   userInterfaceStyle: 'dark',
   backgroundColor: '#000000',
   icon: './assets/icon.png',
-  splash: {
-    image: './assets/adaptive-icon.png',
-    resizeMode: 'contain',
-    backgroundColor: '#000000',
-  },
   android: {
     package: 'com.flixdlp.modflix',
     versionCode: 1,
