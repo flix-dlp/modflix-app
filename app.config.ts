@@ -8,10 +8,17 @@ const config: ExpoConfig = {
   orientation: 'default',
   userInterfaceStyle: 'dark',
   backgroundColor: '#000000',
+  icon: './assets/icon.png',
+  splash: {
+    image: './assets/adaptive-icon.png',
+    resizeMode: 'contain',
+    backgroundColor: '#000000',
+  },
   android: {
     package: 'com.flixdlp.modflix',
     versionCode: 1,
     adaptiveIcon: {
+      foregroundImage: './assets/adaptive-icon.png',
       backgroundColor: '#000000',
     },
     permissions: [
@@ -24,7 +31,7 @@ const config: ExpoConfig = {
   web: {
     bundler: 'metro',
     output: 'single',
-    favicon: undefined,
+    favicon: './assets/favicon.png',
     name: 'ModFlix',
     backgroundColor: '#000000',
     themeColor: '#000000',
