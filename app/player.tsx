@@ -601,8 +601,8 @@ export default function PlayerScreen() {
                 </Text>
                 <Text style={[styles.serverMeta, { color: theme.textMuted }]}>
                   {Platform.OS === 'web'
-                    ? 'Web preview uses HLS.js · Android APK uses built-in libmpv'
-                    : 'Built-in Engine: libmpv (expo-mpv)'}
+                    ? 'Web preview uses HLS.js · Android APK uses built-in ExoPlayer'
+                    : 'Built-in Engine: ExoPlayer (Media3)'}
                 </Text>
               </View>
               <Pressable

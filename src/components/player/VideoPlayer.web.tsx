@@ -32,7 +32,7 @@ const HLS_SUB_OFFSET = 1000;
  * Localhost Web Player adapter (HTML5 <video> + hls.js).
  * Supports embedded HLS multi-audio tracks (`hls.audioTracks`), embedded HLS subtitles,
  * external SRT/VTT subtitles via dev-proxy, and clean HTML5 playback.
- * Android builds use VideoPlayer.tsx (`expo-mpv` / `libmpv`) instead.
+ * Android builds use VideoPlayer.tsx (`expo-video` / Media3 ExoPlayer) instead.
  */
 export const VideoPlayer = forwardRef<UnifiedPlayerRef, UnifiedPlayerProps>(
   function VideoPlayerWeb(props, ref) {
@@ -196,7 +196,7 @@ export const VideoPlayer = forwardRef<UnifiedPlayerRef, UnifiedPlayerProps>(
 
       setUnsupportedNotice(
         isMkv
-          ? 'MKV files often need libmpv (Android APK) for full multi-audio & codec support.'
+          ? 'MKV files may have limited codec support in browsers; test on the Android ExoPlayer APK.'
           : null
       );
       onStateChange?.('loading', false);
@@ -423,7 +423,7 @@ export const VideoPlayer = forwardRef<UnifiedPlayerRef, UnifiedPlayerProps>(
           onError={() => {
             onError?.(
               isMkv
-                ? 'Browser cannot decode this MKV codec. Play it in the Android libmpv APK.'
+                ? 'Browser cannot decode this MKV codec. Play it on Android (ExoPlayer) or an external player.'
                 : 'Stream failed to load in browser. Ensure dev-proxy.js is running on :3002.'
             );
           }}

@@ -23,7 +23,7 @@ export interface PlayerMediaInfo {
   height?: number;
   fps?: number;
   hwdecCurrent?: string;
-  engine: 'libmpv' | 'hls.js' | 'html5';
+  engine: 'exoplayer' | 'hls.js' | 'html5';
 }
 
 export interface PlayerProgressEvent {

@@ -2,12 +2,18 @@ import React, {
   forwardRef,
   useEffect,
   useImperativeHandle,
+  useMemo,
   useRef,
   useState,
 } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { ExpoMpvView } from 'expo-mpv';
-import type { ExpoMpvViewRef } from 'expo-mpv';
+import { useVideoPlayer, VideoView } from 'expo-video';
+import type {
+  AudioTrack,
+  ContentType,
+  SubtitleTrack,
+  VideoSource,
+} from 'expo-video';
 import type {
   PlayerMediaInfo,
   PlayerTrack,
@@ -16,47 +22,58 @@ import type {
   VideoResizeMode,
 } from './types';
 
-function splitMpvHeaders(headers?: Record<string, string>) {
-  let userAgent = '';
-  let referrer = '';
-  const extra: string[] = [];
+function detectContentType(url: string, streamType?: string): ContentType {
+  const t = String(streamType || '').toLowerCase();
+  const u = String(url || '').toLowerCase();
+  if (t.includes('hls') || t.includes('m3u8') || u.includes('.m3u8')) return 'hls';
+  if (t.includes('dash') || t.includes('mpd') || u.includes('.mpd')) return 'dash';
+  if (t.includes('smooth') || u.includes('.ism')) return 'smoothStreaming';
+  return 'auto';
+}
 
+function buildVideoSource(
+  url: string,
+  streamType?: string,
+  headers?: Record<string, string>,
+  title?: string,
+  artist?: string,
+  artwork?: string
+): VideoSource {
+  if (!url) return null;
+  const cleanHeaders: Record<string, string> = {};
   if (headers) {
-    for (const [rawKey, rawVal] of Object.entries(headers)) {
-      if (rawVal === undefined || rawVal === null) continue;
-      const key = rawKey.trim();
-      const val = String(rawVal).replace(/[\r\n]+/g, ' ').trim();
-      const lower = key.toLowerCase();
-      if (lower === 'user-agent') userAgent = val;
-      else if (lower === 'referer' || lower === 'referrer') referrer = val;
-      else if (key && val) {
-        // libmpv splits `http-header-fields` on commas; replace inner commas with semicolons or spaces only where safe
-        extra.push(`${key}: ${val.replace(/,/g, ';')}`);
+    for (const [k, v] of Object.entries(headers)) {
+      if (k && v !== undefined && v !== null) {
+        cleanHeaders[k.trim()] = String(v).replace(/[\r\n]+/g, ' ').trim();
       }
     }
   }
-
-  return { userAgent, referrer, extra };
+  return {
+    uri: url,
+    contentType: detectContentType(url, streamType),
+    headers: Object.keys(cleanHeaders).length > 0 ? cleanHeaders : undefined,
+    useCaching: false,
+    metadata: title ? { title, artist, artwork } : undefined,
+  };
 }
 
 /**
- * Native Android / iOS player backed by `libmpv` (`expo-mpv`).
- * Supports MKV, MP4, HLS, DASH, multi-audio tracks, ASS/SRT/VTT subtitles,
- * hardware decode (`mediacodec`), and custom HTTP headers via mpv properties.
+ * Native Android / iOS player backed by `expo-video` (AndroidX Media3 / ExoPlayer
+ * on Android, AVPlayer on iOS). Uses system MediaCodec hardware decoders for a
+ * small APK footprint and smooth HLS/DASH/MP4 playback.
  */
 export const VideoPlayer = forwardRef<UnifiedPlayerRef, UnifiedPlayerProps>(
   function VideoPlayerNative(props, ref) {
     const {
       url,
+      streamType,
       headers,
-      subtitles = [],
       startPosition = 0,
       paused = false,
       speed = 1,
       volume = 100,
       muted = false,
       resizeMode = 'contain',
-      hwdec = 'auto',
       title,
       artist,
       artwork,
@@ -68,206 +85,297 @@ export const VideoPlayer = forwardRef<UnifiedPlayerRef, UnifiedPlayerProps>(
       onEnd,
     } = props;
 
-    const mpvRef = useRef<ExpoMpvViewRef>(null);
-    const [configuredSource, setConfiguredSource] = useState<string | undefined>(undefined);
-    const addedSubsForRef = useRef<string>('');
+    const [activeResizeMode, setActiveResizeMode] = useState<VideoResizeMode>(resizeMode);
 
-    // Apply HTTP headers & cache options to libmpv BEFORE assigning `source`
-    // so the very first manifest/video request includes required headers (e.g., Castle okhttp/4.9.0).
-    const headersKey = JSON.stringify(headers || {});
+    const headersKey = useMemo(() => JSON.stringify(headers || {}), [headers]);
+    const sourceKey = `${url}|${streamType || ''}|${headersKey}|${title || ''}|${artist || ''}|${artwork || ''}`;
+
+    const initialSourceRef = useRef<VideoSource>(
+      buildVideoSource(url, streamType, headers, title, artist, artwork)
+    );
+    const loadedSourceKeyRef = useRef<string>(sourceKey);
+    const appliedStartPosKeyRef = useRef<string>('');
+    const audioMapRef = useRef<Map<number, AudioTrack>>(new Map());
+    const subMapRef = useRef<Map<number, SubtitleTrack>>(new Map());
+    const prevPausedPropRef = useRef<boolean>(paused);
+
+    // Latest callback refs so event listeners never read stale closures
+    const cbRef = useRef({
+      onStateChange,
+      onProgress,
+      onLoad,
+      onTracksChange,
+      onError,
+      onEnd,
+      startPosition,
+      paused,
+    });
+    cbRef.current = {
+      onStateChange,
+      onProgress,
+      onLoad,
+      onTracksChange,
+      onError,
+      onEnd,
+      startPosition,
+      paused,
+    };
+
+    const player = useVideoPlayer(initialSourceRef.current, (p) => {
+      p.loop = false;
+      p.preservesPitch = true;
+      p.keepScreenOnWhilePlaying = true;
+      p.timeUpdateEventInterval = 0.25;
+      p.bufferOptions = {
+        preferredForwardBufferDuration: 30,
+        minBufferForPlayback: 2,
+      };
+      p.playbackRate = speed;
+      p.volume = Math.max(0, Math.min(1, volume / 100));
+      p.muted = muted;
+      p.showNowPlayingNotification = Boolean(title);
+      if (!paused && url) {
+        p.play();
+      }
+    });
+
+    const collectTracks = useMemo(() => {
+      return (): PlayerTrack[] => {
+        const audioMap = new Map<number, AudioTrack>();
+        const subMap = new Map<number, SubtitleTrack>();
+        const out: PlayerTrack[] = [];
+
+        const currentAudio = player.audioTrack;
+        (player.availableAudioTracks || []).forEach((t, idx) => {
+          const id = idx + 1;
+          audioMap.set(id, t);
+          const selected = Boolean(
+            currentAudio &&
+              ((t.id && currentAudio.id && t.id === currentAudio.id) ||
+                (!t.id &&
+                  t.language === currentAudio.language &&
+                  t.label === currentAudio.label))
+          );
+          out.push({
+            id,
+            type: 'audio',
+            title: t.name || t.label || t.language || `Audio #${id}`,
+            lang: t.language || undefined,
+            selected,
+          });
+        });
+
+        const currentSub = player.subtitleTrack;
+        (player.availableSubtitleTracks || []).forEach((t, idx) => {
+          const id = 1001 + idx;
+          subMap.set(id, t);
+          const selected = Boolean(
+            currentSub &&
+              ((t.id && currentSub.id && t.id === currentSub.id) ||
+                (!t.id &&
+                  t.language === currentSub.language &&
+                  t.label === currentSub.label))
+          );
+          out.push({
+            id,
+            type: 'sub',
+            title: t.name || t.label || t.language || `Subtitle #${idx + 1}`,
+            lang: t.language || undefined,
+            selected,
+          });
+        });
+
+        audioMapRef.current = audioMap;
+        subMapRef.current = subMap;
+        return out;
+      };
+    }, [player]);
+
+    // Subscribe to Media3 / ExoPlayer events
     useEffect(() => {
-      let cancelled = false;
-      setConfiguredSource(undefined);
-
-      (async () => {
-        const player = mpvRef.current;
-        if (player) {
-          const { userAgent, referrer, extra } = splitMpvHeaders(headers);
-          if (userAgent) {
-            await player.setPropertyString('user-agent', userAgent).catch(() => {});
+      const subs = [
+        player.addListener('statusChange', ({ status, error }) => {
+          if (status === 'loading') {
+            cbRef.current.onStateChange?.('buffering', player.playing);
+          } else if (status === 'readyToPlay') {
+            cbRef.current.onStateChange?.(
+              player.playing ? 'playing' : 'paused',
+              player.playing
+            );
+          } else if (status === 'error') {
+            cbRef.current.onError?.(error?.message || 'ExoPlayer playback error');
+          } else {
+            cbRef.current.onStateChange?.('idle', false);
           }
-          await player.setPropertyString('referrer', referrer).catch(() => {});
-          await player
-            .setPropertyString('http-header-fields', extra.join(','))
-            .catch(() => {});
-          // Production libmpv streaming & buffering defaults (smooth 4K/MKV/HLS + instant back-seek)
-          await player.setPropertyString('ytdl', 'no').catch(() => {});
-          await player.setPropertyString('network-timeout', '30').catch(() => {});
-          await player.setPropertyString('cache', 'yes').catch(() => {});
-          await player.setPropertyString('cache-secs', '60').catch(() => {});
-          await player.setPropertyString('demuxer-max-bytes', '134217728').catch(() => {});
-          await player.setPropertyString('demuxer-max-back-bytes', '33554432').catch(() => {});
-          await player.setPropertyString('demuxer-readahead-secs', '30').catch(() => {});
-          await player.setPropertyString('hr-seek', 'yes').catch(() => {});
-          await player.setPropertyString('ad-lavc-downmix', 'yes').catch(() => {});
-          await player.setPropertyString('sub-auto', 'no').catch(() => {});
-          await player.setPropertyString('audio-file-auto', 'no').catch(() => {});
-        }
-        if (!cancelled) {
-          addedSubsForRef.current = '';
-          setConfiguredSource(url);
-        }
-      })();
+        }),
+        player.addListener('playingChange', ({ isPlaying }) => {
+          if (player.status === 'loading') {
+            cbRef.current.onStateChange?.('buffering', isPlaying);
+          } else {
+            cbRef.current.onStateChange?.(isPlaying ? 'playing' : 'paused', isPlaying);
+          }
+        }),
+        player.addListener('timeUpdate', ({ currentTime, bufferedPosition }) => {
+          cbRef.current.onProgress?.({
+            position: currentTime || 0,
+            duration: Number.isFinite(player.duration) ? player.duration : 0,
+            bufferedPosition: bufferedPosition >= 0 ? bufferedPosition : 0,
+          });
+        }),
+        player.addListener('sourceLoad', ({ duration, availableVideoTracks }) => {
+          const size = player.videoTrack?.size || availableVideoTracks?.[0]?.size;
+          const dur = Number.isFinite(duration) ? duration : 0;
+          cbRef.current.onLoad?.(dur, size?.width || undefined, size?.height || undefined);
+          cbRef.current.onTracksChange?.(collectTracks());
+
+          if (
+            appliedStartPosKeyRef.current !== loadedSourceKeyRef.current &&
+            cbRef.current.startPosition > 1 &&
+            (dur === 0 || cbRef.current.startPosition < dur - 2)
+          ) {
+            appliedStartPosKeyRef.current = loadedSourceKeyRef.current;
+            player.currentTime = cbRef.current.startPosition;
+          }
+          if (!cbRef.current.paused) {
+            player.play();
+          }
+        }),
+        player.addListener('availableAudioTracksChange', () => {
+          cbRef.current.onTracksChange?.(collectTracks());
+        }),
+        player.addListener('availableSubtitleTracksChange', () => {
+          cbRef.current.onTracksChange?.(collectTracks());
+        }),
+        player.addListener('audioTrackChange', () => {
+          cbRef.current.onTracksChange?.(collectTracks());
+        }),
+        player.addListener('subtitleTrackChange', () => {
+          cbRef.current.onTracksChange?.(collectTracks());
+        }),
+        player.addListener('playToEnd', () => {
+          cbRef.current.onEnd?.();
+        }),
+      ];
 
       return () => {
-        cancelled = true;
+        for (const sub of subs) sub.remove();
       };
-    }, [url, headersKey]);
+    }, [player, collectTracks]);
+
+    // Replace source smoothly when URL / headers / metadata change
+    useEffect(() => {
+      if (loadedSourceKeyRef.current === sourceKey) return;
+      loadedSourceKeyRef.current = sourceKey;
+      appliedStartPosKeyRef.current = '';
+      const next = buildVideoSource(url, streamType, headers, title, artist, artwork);
+      player.showNowPlayingNotification = Boolean(title);
+      cbRef.current.onStateChange?.('loading', false);
+      player.replaceAsync(next).catch((err) => {
+        cbRef.current.onError?.(err?.message || 'Failed to load stream in ExoPlayer');
+      });
+    }, [sourceKey, url, streamType, headers, title, artist, artwork, player]);
 
     useEffect(() => {
-      const player = mpvRef.current;
-      if (!player) return;
-      if (resizeMode === 'cover') {
-        player.setPropertyString('keepaspect', 'yes').catch(() => {});
-        player.setPropertyString('panscan', '1').catch(() => {});
-      } else if (resizeMode === 'fill') {
-        player.setPropertyString('panscan', '0').catch(() => {});
-        player.setPropertyString('keepaspect', 'no').catch(() => {});
-      } else {
-        player.setPropertyString('panscan', '0').catch(() => {});
-        player.setPropertyString('keepaspect', 'yes').catch(() => {});
-      }
+      setActiveResizeMode(resizeMode);
     }, [resizeMode]);
+
+    useEffect(() => {
+      if (prevPausedPropRef.current === paused) return;
+      prevPausedPropRef.current = paused;
+      if (paused) player.pause();
+      else player.play();
+    }, [paused, player]);
+
+    useEffect(() => {
+      player.playbackRate = speed;
+    }, [speed, player]);
+
+    useEffect(() => {
+      player.volume = Math.max(0, Math.min(1, volume / 100));
+    }, [volume, player]);
+
+    useEffect(() => {
+      player.muted = muted;
+    }, [muted, player]);
 
     useImperativeHandle(ref, () => ({
       play: () => {
-        mpvRef.current?.play().catch(() => {});
+        player.play();
       },
       pause: () => {
-        mpvRef.current?.pause().catch(() => {});
+        player.pause();
       },
       togglePlay: () => {
-        mpvRef.current?.togglePlay().catch(() => {});
+        if (player.playing) player.pause();
+        else player.play();
       },
       seekTo: (seconds) => {
-        mpvRef.current?.seekTo(Math.max(0, seconds)).catch(() => {});
+        player.currentTime = Math.max(0, seconds);
       },
       seekBy: (delta) => {
-        mpvRef.current?.seekBy(delta).catch(() => {});
+        player.seekBy(delta);
       },
       setSpeed: (rate) => {
-        mpvRef.current?.setSpeed(rate).catch(() => {});
+        player.playbackRate = rate;
       },
       setVolume: (vol) => {
-        mpvRef.current?.setVolume(Math.max(0, Math.min(100, vol))).catch(() => {});
+        player.volume = Math.max(0, Math.min(1, vol / 100));
       },
       setMuted: (m) => {
-        mpvRef.current?.setMuted(m).catch(() => {});
+        player.muted = m;
       },
       setResizeMode: (mode: VideoResizeMode) => {
-        const player = mpvRef.current;
-        if (!player) return;
-        if (mode === 'cover') {
-          player.setPropertyString('keepaspect', 'yes').catch(() => {});
-          player.setPropertyString('panscan', '1').catch(() => {});
-        } else if (mode === 'fill') {
-          player.setPropertyString('panscan', '0').catch(() => {});
-          player.setPropertyString('keepaspect', 'no').catch(() => {});
-        } else {
-          player.setPropertyString('panscan', '0').catch(() => {});
-          player.setPropertyString('keepaspect', 'yes').catch(() => {});
-        }
+        setActiveResizeMode(mode);
       },
       setAudioTrack: (id) => {
-        mpvRef.current?.setAudioTrack(id).catch(() => {});
+        const track = audioMapRef.current.get(id) || null;
+        if (track) player.audioTrack = track;
       },
       setSubtitleTrack: (id) => {
-        // Passing 0 disables subtitle rendering in mpv.
-        mpvRef.current?.setSubtitleTrack(id === null ? 0 : id).catch(() => {});
+        if (id === null) {
+          player.subtitleTrack = null;
+          return;
+        }
+        const track = subMapRef.current.get(id) || null;
+        player.subtitleTrack = track;
       },
-      addSubtitle: (subUrl, subTitle) => {
-        mpvRef.current?.addSubtitle(subUrl, 'select', subTitle).catch(() => {});
+      addSubtitle: () => {
+        // expo-video (Media3) plays embedded / manifest subtitle tracks;
+        // standalone external sideloading is not supported by this engine.
       },
-      setSubtitleDelay: (seconds) => {
-        mpvRef.current?.setSubtitleDelay(seconds).catch(() => {});
+      setSubtitleDelay: () => {
+        // Subtitle delay offset is not supported by expo-video (Media3).
       },
-      getTrackList: async (): Promise<PlayerTrack[]> => {
-        const list = (await mpvRef.current?.getTrackList().catch(() => [])) || [];
-        return list.map((t) => ({
-          id: t.id,
-          type: t.type === 'audio' ? 'audio' : t.type === 'sub' ? 'sub' : 'video',
-          title: t.title || `${t.type.toUpperCase()} #${t.id}`,
-          lang: t.lang || undefined,
-          selected: t.selected,
-          external: t.isExternal,
-        }));
-      },
+      getTrackList: async (): Promise<PlayerTrack[]> => collectTracks(),
       getMediaInfo: async (): Promise<PlayerMediaInfo> => {
-        const info = await mpvRef.current?.getMediaInfo().catch(() => null);
+        const vt = player.videoTrack;
         return {
-          engine: 'libmpv',
-          videoCodec: info?.videoCodec || undefined,
-          width: info?.width || undefined,
-          height: info?.height || undefined,
-          fps: info?.fps || undefined,
-          hwdecCurrent: info?.hwdecCurrent || 'sw',
+          engine: 'exoplayer',
+          videoCodec: vt?.mimeType || undefined,
+          width: vt?.size?.width || undefined,
+          height: vt?.size?.height || undefined,
+          fps: vt?.frameRate || undefined,
+          hwdecCurrent: 'Media3',
         };
       },
       prepareForExit: async () => {
-        await mpvRef.current?.prepareForExit().catch(() => {});
+        try {
+          player.pause();
+        } catch {}
       },
     }));
 
     return (
       <View style={styles.root}>
-        <ExpoMpvView
-          ref={mpvRef}
+        <VideoView
           style={styles.video}
-          source={configuredSource}
-          startPosition={startPosition}
-          paused={paused}
-          speed={speed}
-          volume={volume}
-          muted={muted}
-          hwdec={hwdec}
-          pictureInPictureEnabled
-          showNotificationControls={Boolean(title)}
-          metadata={title ? { title, artist, artwork } : undefined}
-          onPlaybackStateChange={({ nativeEvent }) => {
-            onStateChange?.(nativeEvent.state, nativeEvent.isPlaying);
-          }}
-          onProgress={({ nativeEvent }) => {
-            onProgress?.({
-              position: nativeEvent.position,
-              duration: nativeEvent.duration,
-              bufferedPosition: nativeEvent.bufferedPosition,
-            });
-          }}
-          onLoad={({ nativeEvent }) => {
-            onLoad?.(nativeEvent.duration, nativeEvent.width, nativeEvent.height);
-            // Attach external provider subtitles once media is ready (non-blocking)
-            if (configuredSource && addedSubsForRef.current !== configuredSource) {
-              addedSubsForRef.current = configuredSource;
-              for (const s of subtitles.slice(0, 12)) {
-                mpvRef.current
-                  ?.addSubtitle(s.url, 'auto', s.name || s.language, s.language)
-                  .catch(() => {});
-              }
-            }
-            setTimeout(() => {
-              mpvRef.current
-                ?.getTrackList()
-                .then((list) => {
-                  onTracksChange?.(
-                    list.map((t) => ({
-                      id: t.id,
-                      type: t.type === 'audio' ? 'audio' : t.type === 'sub' ? 'sub' : 'video',
-                      title: t.title || `${t.type.toUpperCase()} #${t.id}`,
-                      lang: t.lang || undefined,
-                      selected: t.selected,
-                      external: t.isExternal,
-                    }))
-                  );
-                })
-                .catch(() => {});
-            }, 350);
-          }}
-          onError={({ nativeEvent }) => {
-            onError?.(nativeEvent.error || 'libmpv playback error');
-          }}
-          onEnd={() => {
-            onEnd?.();
-          }}
+          player={player}
+          nativeControls={false}
+          contentFit={activeResizeMode}
+          surfaceType="surfaceView"
+          allowsPictureInPicture
+          startsPictureInPictureAutomatically={false}
+          useExoShutter={false}
         />
       </View>
     );

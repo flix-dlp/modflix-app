@@ -53,15 +53,15 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
-      - name: Prebuild Android native project (expo-mpv / libmpv)
+      - name: Prebuild Android native project (expo-video / Media3 ExoPlayer)
         run: npx expo prebuild --platform android --non-interactive
 
-      - name: Build Debug APK
+      - name: Build arm64-v8a Release APK (standalone bundled JS)
         working-directory: android
-        run: ./gradlew assembleDebug --no-daemon
+        run: ./gradlew assembleRelease --no-daemon && ls -lh app/build/outputs/apk/release/
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ModFlix-debug-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: ModFlix-arm64-release-apk
+          path: android/app/build/outputs/apk/release/app-release.apk

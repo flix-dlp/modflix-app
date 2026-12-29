@@ -33,13 +33,24 @@ const config: ExpoConfig = {
   },
   plugins: [
     'expo-router',
-    'expo-mpv',
+    [
+      'expo-video',
+      {
+        supportsBackgroundPlayback: true,
+        supportsPictureInPicture: true,
+      },
+    ],
     [
       'expo-build-properties',
       {
         android: {
           minSdkVersion: 24,
           usesCleartextTraffic: true,
+          buildArchs: ['arm64-v8a'],
+          enableMinifyInReleaseBuilds: true,
+          enableShrinkResourcesInReleaseBuilds: true,
+          useLegacyPackaging: true,
+          enableBundleCompression: true,
         },
         ios: {
           deploymentTarget: '16.4',

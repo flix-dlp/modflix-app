@@ -176,7 +176,7 @@ export async function modflixFetch(
 
 /**
  * Returns the URL the active player should load:
- * - Android (`libmpv` / `expo-mpv`): raw CDN URL (headers injected via mpv properties).
+ * - Android (`expo-video` / Media3 ExoPlayer): raw CDN URL (headers passed via VideoSource).
  * - Web (`hls.js` / `<video>`): wrapped via `dev-proxy.js /api/stream` so CORS,
  *   custom headers, and Castle `.jpg` TS segments play in the browser.
  */

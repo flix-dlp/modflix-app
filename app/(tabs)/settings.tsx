@@ -93,7 +93,7 @@ const SETTINGS_SEARCH_INDEX: SearchIndexEntry[] = [
     page: 'playback',
     title: 'Playback',
     description: 'Hardware decoder, speed, subtitle delay & auto-skip',
-    keywords: 'player mpv libmpv hwdec decode speed subtitle delay skip intro audio',
+    keywords: 'player exoplayer media3 hwdec decode speed subtitle delay skip intro audio',
   },
   {
     page: 'storage',
@@ -111,7 +111,7 @@ const SETTINGS_SEARCH_INDEX: SearchIndexEntry[] = [
     page: 'about',
     title: 'About ModFlix',
     description: 'Version info, Vega engine stack & player status',
-    keywords: 'version about vega libmpv expo info',
+    keywords: 'version about vega exoplayer media3 expo info',
   },
 ];
 
@@ -1040,7 +1040,7 @@ export default function SettingsScreen() {
           {page === 'playback' ? (
             <View style={styles.subPageBody}>
               <Text style={[styles.sectionHeader, { color: theme.textMuted }]}>
-                DECODER (LIBMPV)
+                DECODER (EXOPLAYER / MEDIA3)
               </Text>
               <View
                 style={[
@@ -1520,7 +1520,7 @@ export default function SettingsScreen() {
                     Video Player
                   </Text>
                   <Text style={[styles.navValue, { color: theme.textMuted }]}>
-                    {Platform.OS === 'web' ? 'HLS.js / HTML5' : 'libmpv (expo-mpv)'}
+                    {Platform.OS === 'web' ? 'HLS.js / HTML5' : 'ExoPlayer (Media3)'}
                   </Text>
                 </View>
                 <DividerPlain />
