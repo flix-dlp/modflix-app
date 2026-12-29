@@ -41,6 +41,22 @@ interface CatalogRow {
   items: PluginPost[];
 }
 
+function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(message)), ms);
+    promise.then(
+      (val) => {
+        clearTimeout(timer);
+        resolve(val);
+      },
+      (err) => {
+        clearTimeout(timer);
+        reject(err);
+      }
+    );
+  });
+}
+
 /**
  * Pure Vega Plugin Engine Home Screen:
  * - Loads catalog rails, hero spotlight, and genres directly from enabled Vega plugins.
@@ -109,7 +125,11 @@ export default function HomeScreen() {
 
       try {
         const mUrl = getEffectiveManifestUrl();
-        const manifest = await loadManifest(mUrl, force);
+        const manifest = await withTimeout(
+          loadManifest(mUrl, force),
+          12000,
+          'Timed out loading plugin manifest. Please retry.'
+        );
         if (seq !== reqSeqRef.current) return;
 
         setManifestEntries(manifest);
@@ -131,7 +151,11 @@ export default function HomeScreen() {
           setActiveProviderId(chosen.value);
         }
 
-        const { catalog, genres: pluginGenres } = await fetchPluginCatalog(mUrl, chosen);
+        const { catalog, genres: pluginGenres } = await withTimeout(
+          fetchPluginCatalog(mUrl, chosen),
+          12000,
+          `${chosen.display_name} took too long to respond.`
+        );
         if (seq !== reqSeqRef.current) return;
         setGenres(pluginGenres);
 
@@ -142,14 +166,18 @@ export default function HomeScreen() {
           return;
         }
 
-        const settled = await Promise.allSettled(
-          slice.map(async (cat): Promise<CatalogRow> => ({
-            key: `${chosen.value}:${cat.filter}`,
-            title: cat.title,
-            filter: cat.filter,
-            hero: cat.hero,
-            items: await fetchPluginPosts(mUrl, chosen, cat.filter, 1),
-          }))
+        const settled = await withTimeout(
+          Promise.allSettled(
+            slice.map(async (cat): Promise<CatalogRow> => ({
+              key: `${chosen.value}:${cat.filter}`,
+              title: cat.title,
+              filter: cat.filter,
+              hero: cat.hero,
+              items: await fetchPluginPosts(mUrl, chosen, cat.filter, 1),
+            }))
+          ),
+          12000,
+          `${chosen.display_name} timed out while loading Home rows. Try switching source or retry.`
         );
         if (seq !== reqSeqRef.current) return;
 
@@ -307,9 +335,12 @@ export default function HomeScreen() {
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 16) + 104 }}
         refreshControl={
           <RefreshControl
+            enabled={!loading}
             refreshing={refreshing}
             onRefresh={() => load(true)}
             tintColor={theme.accent}
+            colors={[theme.accentBright]}
+            progressBackgroundColor={theme.bgElevated}
             progressViewOffset={insets.top + 12}
           />
         }

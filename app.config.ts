@@ -34,6 +34,19 @@ const config: ExpoConfig = {
   plugins: [
     'expo-router',
     [
+      'expo-splash-screen',
+      {
+        backgroundColor: '#000000',
+        image: './assets/adaptive-icon.png',
+        imageWidth: 180,
+        resizeMode: 'contain',
+        dark: {
+          image: './assets/adaptive-icon.png',
+          backgroundColor: '#000000',
+        },
+      },
+    ],
+    [
       'expo-video',
       {
         supportsBackgroundPlayback: true,
@@ -47,8 +60,8 @@ const config: ExpoConfig = {
           minSdkVersion: 24,
           usesCleartextTraffic: true,
           buildArchs: ['arm64-v8a'],
-          enableMinifyInReleaseBuilds: true,
-          enableShrinkResourcesInReleaseBuilds: true,
+          enableMinifyInReleaseBuilds: false,
+          enableShrinkResourcesInReleaseBuilds: false,
           useLegacyPackaging: true,
           enableBundleCompression: true,
         },

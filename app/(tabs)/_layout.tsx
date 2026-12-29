@@ -52,14 +52,20 @@ function ModFlixMobileDock({ state, navigation }: any) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const hasWatching = useAppStore((s) => s.continueWatching.length > 0);
+  const bottomPad = Math.max(insets.bottom, 12);
+  const anchorHeight = bottomPad + 96;
 
   return (
     <View
       pointerEvents="box-none"
-      style={styles.dockAnchor}
+      collapsable={false}
+      style={[styles.dockAnchor, { height: anchorHeight }]}
     >
       {/* Smooth OLED fade beneath floating dock so posters melt gracefully */}
-      <View pointerEvents="none" style={styles.dockFadeWrap}>
+      <View
+        pointerEvents="none"
+        style={[styles.dockFadeWrap, { height: anchorHeight }]}
+      >
         <ScrimGradient
           colors={[rgbaFromHex(theme.bg, 0), rgbaFromHex(theme.bg, 0.72), theme.bg]}
           offsets={[0, 0.55, 1]}
@@ -68,14 +74,16 @@ function ModFlixMobileDock({ state, navigation }: any) {
 
       <View
         pointerEvents="box-none"
+        collapsable={false}
         style={[
           styles.dockOuter,
           {
-            bottom: Math.max(insets.bottom, 12),
+            bottom: bottomPad,
           },
         ]}
       >
         <View
+          collapsable={false}
           style={[
             styles.dockPill,
             {
@@ -110,7 +118,7 @@ function ModFlixMobileDock({ state, navigation }: any) {
                 canPreventDefault: true,
               });
               if (!isFocused && !event.defaultPrevented) {
-                navigation.navigate(route.name);
+                navigation.navigate(route.name, route.params);
               }
             };
 
@@ -127,6 +135,7 @@ function ModFlixMobileDock({ state, navigation }: any) {
                 accessibilityRole="button"
                 accessibilityState={isFocused ? { selected: true } : {}}
                 accessibilityLabel={meta.label}
+                hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
                 onPress={onPress}
                 onLongPress={onLongPress}
                 style={({ pressed }) => [
@@ -175,11 +184,14 @@ function ModFlixMobileDock({ state, navigation }: any) {
 }
 
 export default function TabsLayout() {
+  const theme = useTheme();
   return (
     <Tabs
       tabBar={(props) => <ModFlixMobileDock {...props} />}
       screenOptions={{
         headerShown: false,
+        lazy: true,
+        sceneStyle: { backgroundColor: theme.bg },
       }}
     >
       <Tabs.Screen name="index" options={{ title: 'Home' }} />
@@ -196,21 +208,24 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    height: 112,
     justifyContent: 'flex-end',
+    zIndex: 50,
+    elevation: 24,
   },
   dockFadeWrap: {
     position: 'absolute',
     left: 0,
     right: 0,
     bottom: 0,
-    height: 112,
+    zIndex: 0,
   },
   dockOuter: {
     position: 'absolute',
     left: 16,
     right: 16,
     alignItems: 'center',
+    zIndex: 2,
+    elevation: 25,
   },
   iconSlot: {
     position: 'relative',
@@ -246,12 +261,14 @@ const styles = StyleSheet.create({
   },
   dockItem: {
     flex: 1,
+    minHeight: 50,
     flexDirection: 'column',
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 7,
     borderRadius: radius.pill,
     gap: 3,
+    overflow: 'hidden',
   },
   dockLabel: {
     fontSize: 10,

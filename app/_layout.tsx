@@ -2,11 +2,19 @@ import React, { useEffect } from 'react';
 import { Platform } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { Stack } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { setDevProxyBase } from '@/plugins/http';
 import { useAppStore } from '@/store/useAppStore';
 import { useTheme } from '@/theme';
+
+if (Platform.OS !== 'web') {
+  SplashScreen.preventAutoHideAsync().catch(() => {});
+  try {
+    SplashScreen.setOptions({ duration: 350, fade: true });
+  } catch {}
+}
 
 const WEB_STYLE_ID = 'modflix-vega-global-css';
 
@@ -17,6 +25,14 @@ export default function RootLayout() {
   useEffect(() => {
     setDevProxyBase(devProxyUrl);
   }, [devProxyUrl]);
+
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    const t = setTimeout(() => {
+      SplashScreen.hideAsync().catch(() => {});
+    }, 220);
+    return () => clearTimeout(t);
+  }, []);
 
   // Inject crisp OLED font smoothing & minimal dark scrollbars on Web
   useEffect(() => {
