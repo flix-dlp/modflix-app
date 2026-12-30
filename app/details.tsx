@@ -14,7 +14,6 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
   AlertTriangle,
@@ -43,6 +42,7 @@ import {
   X,
 } from 'lucide-react-native';
 import { ScrimGradient } from '@/components/ScrimGradient';
+import { SmartImage } from '@/components/SmartImage';
 import { DetailsSkeleton } from '@/components/Skeleton';
 import {
   buildFfmpegCommand,
@@ -478,6 +478,7 @@ export default function DetailsScreen() {
             type: mediaType,
             season: opts.season,
             episode: opts.episode,
+            preferredProviderId: pluginEntry?.value || providerParam,
           },
           (liveStreams, liveStatuses) => {
             latestBaseStreams = liveStreams;
@@ -487,7 +488,8 @@ export default function DetailsScreen() {
           ctrl.signal,
           pluginEntry && opts.primaryLink
             ? { entry: pluginEntry, link: opts.primaryLink }
-            : undefined
+            : undefined,
+          true
         );
         if (extraTask) await extraTask;
       } catch (e: any) {
@@ -680,6 +682,7 @@ export default function DetailsScreen() {
             type: mediaType,
             season: opts.season,
             episode: opts.episode,
+            preferredProviderId: pluginEntry?.value || providerParam,
           },
           (liveStreams) => {
             latestBaseStreams = liveStreams;
@@ -688,7 +691,8 @@ export default function DetailsScreen() {
           ctrl.signal,
           pluginEntry && opts.primaryLink
             ? { entry: pluginEntry, link: opts.primaryLink }
-            : undefined
+            : undefined,
+          true
         );
         if (extraTask) await extraTask;
 
@@ -913,8 +917,8 @@ export default function DetailsScreen() {
       {/* Ambient Blurred Glow */}
       {!loading && backdropUri ? (
         <View pointerEvents="none" style={styles.ambientWrap}>
-          <Image
-            source={{ uri: backdropUri }}
+          <SmartImage
+            uri={backdropUri}
             style={[StyleSheet.absoluteFill, { opacity: 0.2 }]}
             contentFit="cover"
             blurRadius={Platform.OS === 'web' ? 56 : 32}
@@ -968,8 +972,8 @@ export default function DetailsScreen() {
           {/* Softened Hero Backdrop */}
           <View style={[styles.banner, { height: backdropH }]}>
             {backdropUri ? (
-              <Image
-                source={{ uri: backdropUri }}
+              <SmartImage
+                uri={backdropUri}
                 style={StyleSheet.absoluteFill}
                 contentFit="cover"
                 blurRadius={backdropUri === posterUri ? (Platform.OS === 'web' ? 18 : 10) : 0}
@@ -1003,8 +1007,8 @@ export default function DetailsScreen() {
                 ]}
               >
                 {posterUri ? (
-                  <Image
-                    source={{ uri: posterUri }}
+                  <SmartImage
+                    uri={posterUri}
                     style={styles.fillImg}
                     contentFit="cover"
                     transition={260}
@@ -1421,8 +1425,8 @@ export default function DetailsScreen() {
                         >
                           {hasOwnThumb ? (
                             <View style={[styles.vertThumbWrap, { backgroundColor: theme.card }]}>
-                              <Image
-                                source={{ uri: ep.thumbnail! }}
+                              <SmartImage
+                                uri={ep.thumbnail!}
                                 style={styles.fillImg}
                                 contentFit="cover"
                               />
@@ -1611,8 +1615,8 @@ export default function DetailsScreen() {
                             ]}
                           >
                             {ep.thumbnail || backdropUri ? (
-                              <Image
-                                source={{ uri: ep.thumbnail || backdropUri }}
+                              <SmartImage
+                                uri={ep.thumbnail || backdropUri}
                                 style={styles.fillImg}
                                 contentFit="cover"
                               />
@@ -1717,8 +1721,8 @@ export default function DetailsScreen() {
                         ]}
                       >
                         {person.avatar ? (
-                          <Image
-                            source={{ uri: person.avatar }}
+                          <SmartImage
+                            uri={person.avatar}
                             style={styles.fillImg}
                             contentFit="cover"
                           />
@@ -1927,8 +1931,8 @@ export default function DetailsScreen() {
             <View style={styles.streamHeroHeader}>
               <View style={[styles.streamHeroThumb, { backgroundColor: theme.card }]}>
                 {posterUri || backdropUri ? (
-                  <Image
-                    source={{ uri: posterUri || backdropUri }}
+                  <SmartImage
+                    uri={posterUri || backdropUri}
                     style={styles.fillImg}
                     contentFit="cover"
                   />

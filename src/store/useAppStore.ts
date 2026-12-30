@@ -79,6 +79,7 @@ interface AppState {
   appearance: AppearancePrefs;
   playerPrefs: PlayerPrefs;
   activeStreamPayload: ActiveStreamPayload | null;
+  vegaProvidersMigrated: boolean;
 
   getEffectiveManifestUrl: () => string;
   setPluginSource: (mode: PluginSourceMode) => void;
@@ -108,7 +109,7 @@ interface AppState {
 export const useAppStore = create<AppState>()(
   persist(
     (set, get) => ({
-      pluginSource: 'bundled',
+      pluginSource: 'remote',
       manifestUrl: DEFAULT_REMOTE_MANIFEST_URL,
       devProxyUrl: DEFAULT_LOCAL_PROXY,
       activeProviderId: 'castle',
@@ -123,6 +124,7 @@ export const useAppStore = create<AppState>()(
       appearance: DEFAULT_APPEARANCE,
       playerPrefs: DEFAULT_PLAYER_PREFS,
       activeStreamPayload: null,
+      vegaProvidersMigrated: true,
 
       getEffectiveManifestUrl: () => {
         const s = get();
@@ -262,20 +264,29 @@ export const useAppStore = create<AppState>()(
             if (v && !k.startsWith('addon:')) validWatched[k] = true;
           }
         }
-        const source: PluginSourceMode =
-          persisted.pluginSource === 'local' ||
-          persisted.pluginSource === 'remote' ||
-          persisted.pluginSource === 'bundled'
+        const rawManifestUrl =
+          typeof persisted.manifestUrl === 'string' && persisted.manifestUrl.trim()
+            ? persisted.manifestUrl.trim()
+            : currentState.manifestUrl;
+        const isDeadLegacyManifest = /flix-dlp\/modflix-vega/i.test(rawManifestUrl);
+        const migratedManifestUrl = isDeadLegacyManifest
+          ? DEFAULT_REMOTE_MANIFEST_URL
+          : rawManifestUrl;
+        const shouldSwitchToRemote =
+          !persisted.vegaProvidersMigrated || isDeadLegacyManifest;
+        const source: PluginSourceMode = shouldSwitchToRemote
+          ? 'remote'
+          : persisted.pluginSource === 'local' ||
+              persisted.pluginSource === 'remote' ||
+              persisted.pluginSource === 'bundled'
             ? persisted.pluginSource
-            : 'bundled';
+            : 'remote';
 
         return {
           ...currentState,
           pluginSource: source,
-          manifestUrl:
-            typeof persisted.manifestUrl === 'string' && persisted.manifestUrl.trim()
-              ? persisted.manifestUrl
-              : currentState.manifestUrl,
+          manifestUrl: migratedManifestUrl,
+          vegaProvidersMigrated: true,
           devProxyUrl:
             typeof persisted.devProxyUrl === 'string' && persisted.devProxyUrl.trim()
               ? persisted.devProxyUrl
@@ -331,6 +342,7 @@ export const useAppStore = create<AppState>()(
         recentSearches: state.recentSearches,
         appearance: state.appearance,
         playerPrefs: state.playerPrefs,
+        vegaProvidersMigrated: state.vegaProvidersMigrated,
       }),
     }
   )

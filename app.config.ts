@@ -3,7 +3,7 @@ import type { ExpoConfig } from 'expo/config';
 const config: ExpoConfig = {
   name: 'ModFlix',
   slug: 'modflix',
-  version: '1.0.0',
+  version: '1.0.1',
   scheme: 'modflix',
   orientation: 'default',
   userInterfaceStyle: 'dark',
@@ -11,7 +11,7 @@ const config: ExpoConfig = {
   icon: './assets/icon.png',
   android: {
     package: 'com.flixdlp.modflix',
-    versionCode: 1,
+    versionCode: 2,
     adaptiveIcon: {
       foregroundImage: './assets/adaptive-icon.png',
       backgroundColor: '#000000',
@@ -33,6 +33,7 @@ const config: ExpoConfig = {
   },
   plugins: [
     'expo-router',
+    './plugins/with-external-player',
     [
       'expo-splash-screen',
       {
@@ -75,9 +76,11 @@ const config: ExpoConfig = {
     typedRoutes: true,
   },
   extra: {
-    defaultPluginSource: 'bundled',
+    defaultPluginSource: 'remote',
     defaultManifestUrl:
-      'https://raw.githubusercontent.com/flix-dlp/modflix-vega/main/modflix-plugins/manifest.json',
+      'https://raw.githubusercontent.com/flix-dlp/vega-providers/main/manifest.json',
+    updateCheckUrl:
+      'https://raw.githubusercontent.com/flix-dlp/modflix-app/main/update.json',
     localProxyUrl: 'http://localhost:3002',
   },
 };

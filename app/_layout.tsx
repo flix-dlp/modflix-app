@@ -5,6 +5,8 @@ import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { TelegramPopup } from '@/components/TelegramPopup';
+import { UpdatePopup } from '@/components/UpdatePopup';
 import { setDevProxyBase } from '@/plugins/http';
 import { useAppStore } from '@/store/useAppStore';
 import { useTheme } from '@/theme';
@@ -111,6 +113,8 @@ export default function RootLayout() {
           <Stack.Screen name="details" options={{ animation: 'fade_from_bottom' }} />
           <Stack.Screen name="player" options={{ animation: 'slide_from_bottom' }} />
         </Stack>
+        <TelegramPopup />
+        <UpdatePopup />
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );

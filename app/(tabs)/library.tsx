@@ -11,7 +11,6 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import {
   ArrowDownAZ,
@@ -30,6 +29,7 @@ import {
 } from 'lucide-react-native';
 import { ContinueCard } from '@/components/ContinueCard';
 import { MediaCard } from '@/components/MediaCard';
+import { SmartImage } from '@/components/SmartImage';
 import {
   cancelAndDeleteDownload,
   createDownloadRecord,
@@ -658,7 +658,7 @@ export default function LibraryScreen() {
                       >
                         <View style={[styles.dlThumb, { backgroundColor: theme.card }]}>
                           {dl.image ? (
-                            <Image source={{ uri: dl.image }} style={styles.fillImg} contentFit="cover" />
+                            <SmartImage uri={dl.image} style={styles.fillImg} contentFit="cover" />
                           ) : (
                             <Film size={20} color={theme.textSubtle} />
                           )}
@@ -708,17 +708,19 @@ export default function LibraryScreen() {
                           {/* Live 1DM Telemetry Line */}
                           {dl.status === 'downloading' ? (
                             <Text style={[styles.dlTelemetry, { color: theme.textSecondary }]} numberOfLines={1}>
-                              {[
-                                speed || 'Connecting…',
-                                dl.mode === 'hls' && dl.segTotal
-                                  ? `${dl.segDone || 0}/${dl.segTotal} segs`
-                                  : dl.totalBytes
-                                    ? `${formatBytes(dl.bytesWritten)} / ${formatBytes(dl.totalBytes)}`
-                                    : formatBytes(dl.bytesWritten),
-                                eta ? `ETA ${eta}` : '',
-                              ]
-                                .filter(Boolean)
-                                .join('  ·  ')}
+                              {dl.mode === 'hls' && dl.segTotal && (dl.segDone || 0) >= dl.segTotal
+                                ? 'Finalizing offline playlist…'
+                                : [
+                                    speed || 'Connecting…',
+                                    dl.mode === 'hls' && dl.segTotal
+                                      ? `${dl.segDone || 0}/${dl.segTotal} segs`
+                                      : dl.totalBytes
+                                        ? `${formatBytes(dl.bytesWritten)} / ${formatBytes(dl.totalBytes)}`
+                                        : formatBytes(dl.bytesWritten),
+                                    eta ? `ETA ${eta}` : '',
+                                  ]
+                                    .filter(Boolean)
+                                    .join('  ·  ')}
                             </Text>
                           ) : dl.status === 'remuxing' ? (
                             <Text style={[styles.dlSub, { color: theme.gold }]}>

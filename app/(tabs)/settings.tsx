@@ -87,7 +87,7 @@ const SETTINGS_SEARCH_INDEX: SearchIndexEntry[] = [
     page: 'plugins',
     title: 'Vega Plugins',
     description: 'Enable/disable Vega plugins & pick Home source',
-    keywords: 'plugin plugins vega source stream castle net77 anifam histream moviebox sync',
+    keywords: 'plugin plugins vega source stream castle net77 bingr moviebox anifam rivestream streamrip vidbox histream 111477 sync',
   },
   {
     page: 'playback',
@@ -122,9 +122,9 @@ const HWDEC_OPTIONS = [
 ];
 
 const SOURCE_MODES: { id: PluginSourceMode; label: string; desc: string }[] = [
-  { id: 'bundled', label: 'Built-in', desc: 'Bundled Vega plugins (best for Mobile APK)' },
+  { id: 'remote', label: 'Remote URL', desc: 'GitHub / Custom Vega manifest.json (Default: 10 plugins)' },
+  { id: 'bundled', label: 'Built-in', desc: 'Offline fallback (5 built-in plugins)' },
   { id: 'local', label: 'Local Dev', desc: 'Load bundles from dev-proxy.js' },
-  { id: 'remote', label: 'Remote URL', desc: 'Custom Vega manifest.json host' },
 ];
 
 const SPEEDS = [0.75, 1, 1.25, 1.5, 2];

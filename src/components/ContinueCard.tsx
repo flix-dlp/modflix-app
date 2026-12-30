@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Image } from 'expo-image';
 import { Play, X } from 'lucide-react-native';
 import { ScrimGradient } from '@/components/ScrimGradient';
+import { SmartImage } from '@/components/SmartImage';
 import type { WatchProgressItem } from '@/plugins/types';
 import { radius, useTheme } from '@/theme';
 
@@ -71,8 +71,8 @@ export function ContinueCard({
         ]}
       >
         {item.image ? (
-          <Image
-            source={{ uri: item.image }}
+          <SmartImage
+            uri={item.image}
             style={StyleSheet.absoluteFill}
             contentFit="cover"
             transition={200}

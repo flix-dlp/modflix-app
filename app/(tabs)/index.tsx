@@ -12,13 +12,13 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { ChevronRight, RefreshCw, X } from 'lucide-react-native';
 import { ContinueCard } from '@/components/ContinueCard';
 import { HeroSpotlight } from '@/components/HeroSpotlight';
 import { MediaCard } from '@/components/MediaCard';
 import { ScrimGradient } from '@/components/ScrimGradient';
+import { SmartImage } from '@/components/SmartImage';
 import { HomeSkeleton, SearchSkeleton } from '@/components/Skeleton';
 import {
   fetchPluginCatalog,
@@ -310,9 +310,9 @@ export default function HomeScreen() {
     <View style={[styles.root, { backgroundColor: theme.bg }]}>
       {ambientUri ? (
         <View pointerEvents="none" style={[styles.ambientWrap, { height: heroHeight + 220 }]}>
-          <Image
+          <SmartImage
             key={`amb-${ambientUri}`}
-            source={{ uri: ambientUri }}
+            uri={ambientUri}
             style={[StyleSheet.absoluteFill, { opacity: heroStyle === 'card' ? 0.36 : 0.2 }]}
             contentFit="cover"
             blurRadius={Platform.OS === 'web' ? 50 : 28}

@@ -6,7 +6,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import type {
   AudioTrack,
@@ -14,6 +14,13 @@ import type {
   SubtitleTrack,
   VideoSource,
 } from 'expo-video';
+import { modflixFetch } from '@/plugins/http';
+import type { PluginSubtitle } from '@/plugins/types';
+import {
+  findActiveCueText,
+  parseSubtitleText,
+  type SubtitleCue,
+} from './subtitleParser';
 import type {
   PlayerMediaInfo,
   PlayerTrack,
@@ -57,10 +64,13 @@ function buildVideoSource(
   };
 }
 
+const EXTERNAL_SUB_OFFSET = 2001;
+
 /**
  * Native Android / iOS player backed by `expo-video` (AndroidX Media3 / ExoPlayer
  * on Android, AVPlayer on iOS). Uses system MediaCodec hardware decoders for a
- * small APK footprint and smooth HLS/DASH/MP4 playback.
+ * small APK footprint and smooth HLS/DASH/MP4 playback, plus a synced SRT/VTT
+ * overlay for external provider subtitles.
  */
 export const VideoPlayer = forwardRef<UnifiedPlayerRef, UnifiedPlayerProps>(
   function VideoPlayerNative(props, ref) {
@@ -68,6 +78,7 @@ export const VideoPlayer = forwardRef<UnifiedPlayerRef, UnifiedPlayerProps>(
       url,
       streamType,
       headers,
+      subtitles = [],
       startPosition = 0,
       paused = false,
       speed = 1,
@@ -86,9 +97,27 @@ export const VideoPlayer = forwardRef<UnifiedPlayerRef, UnifiedPlayerProps>(
     } = props;
 
     const [activeResizeMode, setActiveResizeMode] = useState<VideoResizeMode>(resizeMode);
+    const [extraSubs, setExtraSubs] = useState<PluginSubtitle[]>([]);
+    const [activeCueText, setActiveCueText] = useState('');
 
     const headersKey = useMemo(() => JSON.stringify(headers || {}), [headers]);
     const sourceKey = `${url}|${streamType || ''}|${headersKey}|${title || ''}|${artist || ''}|${artwork || ''}`;
+
+    const mergedSubtitles = useMemo(() => {
+      const seen = new Set<string>();
+      const out: PluginSubtitle[] = [];
+      for (const s of [...subtitles, ...extraSubs]) {
+        if (!s?.url || seen.has(s.url)) continue;
+        seen.add(s.url);
+        out.push(s);
+      }
+      return out;
+    }, [subtitles, extraSubs]);
+    const mergedSubtitlesRef = useRef<PluginSubtitle[]>(mergedSubtitles);
+    mergedSubtitlesRef.current = mergedSubtitles;
+
+    const headersRef = useRef<Record<string, string> | undefined>(headers);
+    headersRef.current = headers;
 
     const initialSourceRef = useRef<VideoSource>(
       buildVideoSource(url, streamType, headers, title, artist, artwork)
@@ -97,6 +126,13 @@ export const VideoPlayer = forwardRef<UnifiedPlayerRef, UnifiedPlayerProps>(
     const appliedStartPosKeyRef = useRef<string>('');
     const audioMapRef = useRef<Map<number, AudioTrack>>(new Map());
     const subMapRef = useRef<Map<number, SubtitleTrack>>(new Map());
+    const extSubMapRef = useRef<Map<number, PluginSubtitle>>(new Map());
+    const extSubCacheRef = useRef<Map<string, SubtitleCue[]>>(new Map());
+    const activeExtSubIdRef = useRef<number | null>(null);
+    const activeExtCuesRef = useRef<SubtitleCue[]>([]);
+    const subtitleDelayRef = useRef<number>(0);
+    const lastCueRef = useRef<string>('');
+    const subLoadSeqRef = useRef<number>(0);
     const prevPausedPropRef = useRef<boolean>(paused);
 
     // Latest callback refs so event listeners never read stale closures
@@ -165,7 +201,7 @@ export const VideoPlayer = forwardRef<UnifiedPlayerRef, UnifiedPlayerProps>(
           });
         });
 
-        const currentSub = player.subtitleTrack;
+        const currentSub = activeExtSubIdRef.current === null ? player.subtitleTrack : null;
         (player.availableSubtitleTracks || []).forEach((t, idx) => {
           const id = 1001 + idx;
           subMap.set(id, t);
@@ -182,14 +218,74 @@ export const VideoPlayer = forwardRef<UnifiedPlayerRef, UnifiedPlayerProps>(
             title: t.name || t.label || t.language || `Subtitle #${idx + 1}`,
             lang: t.language || undefined,
             selected,
+            external: false,
+          });
+        });
+
+        const extSubMap = new Map<number, PluginSubtitle>();
+        mergedSubtitlesRef.current.forEach((s, idx) => {
+          const id = EXTERNAL_SUB_OFFSET + idx;
+          extSubMap.set(id, s);
+          out.push({
+            id,
+            type: 'sub',
+            title: s.name || s.language || `External #${idx + 1}`,
+            lang: s.language || undefined,
+            selected: activeExtSubIdRef.current === id,
+            external: true,
           });
         });
 
         audioMapRef.current = audioMap;
         subMapRef.current = subMap;
+        extSubMapRef.current = extSubMap;
         return out;
       };
     }, [player]);
+
+    const updateCueAtTime = useMemo(() => {
+      return (timeSec: number) => {
+        if (activeExtSubIdRef.current === null || activeExtCuesRef.current.length === 0) {
+          if (lastCueRef.current !== '') {
+            lastCueRef.current = '';
+            setActiveCueText('');
+          }
+          return;
+        }
+        const cue = findActiveCueText(
+          activeExtCuesRef.current,
+          timeSec - subtitleDelayRef.current
+        );
+        if (cue !== lastCueRef.current) {
+          lastCueRef.current = cue;
+          setActiveCueText(cue);
+        }
+      };
+    }, []);
+
+    const loadExternalSubtitle = useMemo(() => {
+      return async (id: number, sub: PluginSubtitle) => {
+        const seq = ++subLoadSeqRef.current;
+        try {
+          let cues = extSubCacheRef.current.get(sub.url);
+          if (!cues) {
+            const res = await modflixFetch(sub.url, { headers: headersRef.current });
+            if (!res.ok) throw new Error(`Subtitle HTTP ${res.status}`);
+            const text = await res.text();
+            cues = parseSubtitleText(text);
+            extSubCacheRef.current.set(sub.url, cues);
+          }
+          if (seq !== subLoadSeqRef.current || activeExtSubIdRef.current !== id) return;
+          activeExtCuesRef.current = cues;
+          updateCueAtTime(player.currentTime || 0);
+        } catch {
+          if (seq !== subLoadSeqRef.current) return;
+          activeExtCuesRef.current = [];
+          lastCueRef.current = '';
+          setActiveCueText('');
+        }
+      };
+    }, [player, updateCueAtTime]);
 
     // Subscribe to Media3 / ExoPlayer events
     useEffect(() => {
@@ -216,8 +312,10 @@ export const VideoPlayer = forwardRef<UnifiedPlayerRef, UnifiedPlayerProps>(
           }
         }),
         player.addListener('timeUpdate', ({ currentTime, bufferedPosition }) => {
+          const pos = currentTime || 0;
+          updateCueAtTime(pos);
           cbRef.current.onProgress?.({
-            position: currentTime || 0,
+            position: pos,
             duration: Number.isFinite(player.duration) ? player.duration : 0,
             bufferedPosition: bufferedPosition >= 0 ? bufferedPosition : 0,
           });
@@ -260,13 +358,24 @@ export const VideoPlayer = forwardRef<UnifiedPlayerRef, UnifiedPlayerProps>(
       return () => {
         for (const sub of subs) sub.remove();
       };
-    }, [player, collectTracks]);
+    }, [player, collectTracks, updateCueAtTime]);
+
+    // Refresh exposed track list whenever external subtitles change
+    useEffect(() => {
+      cbRef.current.onTracksChange?.(collectTracks());
+    }, [mergedSubtitles, collectTracks]);
 
     // Replace source smoothly when URL / headers / metadata change
     useEffect(() => {
       if (loadedSourceKeyRef.current === sourceKey) return;
       loadedSourceKeyRef.current = sourceKey;
       appliedStartPosKeyRef.current = '';
+      subLoadSeqRef.current++;
+      activeExtSubIdRef.current = null;
+      activeExtCuesRef.current = [];
+      lastCueRef.current = '';
+      setActiveCueText('');
+      setExtraSubs([]);
       const next = buildVideoSource(url, streamType, headers, title, artist, artwork);
       player.showNowPlayingNotification = Boolean(title);
       cbRef.current.onStateChange?.('loading', false);
@@ -332,19 +441,49 @@ export const VideoPlayer = forwardRef<UnifiedPlayerRef, UnifiedPlayerProps>(
         if (track) player.audioTrack = track;
       },
       setSubtitleTrack: (id) => {
+        subLoadSeqRef.current++;
         if (id === null) {
+          activeExtSubIdRef.current = null;
+          activeExtCuesRef.current = [];
+          lastCueRef.current = '';
+          setActiveCueText('');
           player.subtitleTrack = null;
+          cbRef.current.onTracksChange?.(collectTracks());
           return;
         }
+        const extSub = extSubMapRef.current.get(id);
+        if (extSub) {
+          player.subtitleTrack = null;
+          activeExtSubIdRef.current = id;
+          activeExtCuesRef.current = [];
+          lastCueRef.current = '';
+          setActiveCueText('');
+          loadExternalSubtitle(id, extSub);
+          cbRef.current.onTracksChange?.(collectTracks());
+          return;
+        }
+        activeExtSubIdRef.current = null;
+        activeExtCuesRef.current = [];
+        lastCueRef.current = '';
+        setActiveCueText('');
         const track = subMapRef.current.get(id) || null;
         player.subtitleTrack = track;
+        cbRef.current.onTracksChange?.(collectTracks());
       },
-      addSubtitle: () => {
-        // expo-video (Media3) plays embedded / manifest subtitle tracks;
-        // standalone external sideloading is not supported by this engine.
+      addSubtitle: (subUrl, subTitle) => {
+        if (!subUrl || !/^https?:\/\//i.test(subUrl)) return;
+        const added: PluginSubtitle = {
+          url: subUrl,
+          language: 'en',
+          name: subTitle || 'External Subtitle',
+        };
+        setExtraSubs((prev) =>
+          prev.some((x) => x.url === subUrl) ? prev : [...prev, added]
+        );
       },
-      setSubtitleDelay: () => {
-        // Subtitle delay offset is not supported by expo-video (Media3).
+      setSubtitleDelay: (seconds) => {
+        subtitleDelayRef.current = Number.isFinite(seconds) ? seconds : 0;
+        updateCueAtTime(player.currentTime || 0);
       },
       getTrackList: async (): Promise<PlayerTrack[]> => collectTracks(),
       getMediaInfo: async (): Promise<PlayerMediaInfo> => {
@@ -377,6 +516,13 @@ export const VideoPlayer = forwardRef<UnifiedPlayerRef, UnifiedPlayerProps>(
           startsPictureInPictureAutomatically={false}
           useExoShutter={false}
         />
+        {activeCueText ? (
+          <View pointerEvents="none" style={styles.subtitleContainer}>
+            <View style={styles.subtitleBox}>
+              <Text style={styles.subtitleText}>{activeCueText}</Text>
+            </View>
+          </View>
+        ) : null}
       </View>
     );
   }
@@ -389,5 +535,30 @@ const styles = StyleSheet.create({
   },
   video: {
     flex: 1,
+  },
+  subtitleContainer: {
+    position: 'absolute',
+    left: 24,
+    right: 24,
+    bottom: 42,
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+  },
+  subtitleBox: {
+    backgroundColor: 'rgba(0,0,0,0.68)',
+    borderRadius: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    maxWidth: '90%',
+  },
+  subtitleText: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    lineHeight: 22,
+    fontWeight: '600',
+    textAlign: 'center',
+    textShadowColor: 'rgba(0,0,0,0.9)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 3,
   },
 });

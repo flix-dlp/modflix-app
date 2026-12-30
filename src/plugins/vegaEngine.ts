@@ -14,9 +14,54 @@ import type {
 // Built-in Vega plugin source (works offline/standalone inside Android APK & Web)
 export const BUNDLED_MANIFEST_URL = 'bundled://modflix-plugins';
 
-// Default remote manifest URL (optional custom Vega-format plugin host)
+// Default remote manifest URL (All-in-One Vega Providers — 10 plugins on GitHub)
 export const DEFAULT_REMOTE_MANIFEST_URL =
-  'https://raw.githubusercontent.com/flix-dlp/modflix-vega/main/modflix-plugins/manifest.json';
+  'https://raw.githubusercontent.com/flix-dlp/vega-providers/main/manifest.json';
+
+const VALID_PROVIDER_VALUE = /^[A-Za-z0-9_.-]+$/;
+
+function parseManifestPayload(data: unknown): PluginManifestEntry[] {
+  let rawEntries: unknown[] = [];
+  if (Array.isArray(data)) {
+    rawEntries = data;
+  } else if (
+    data &&
+    typeof data === 'object' &&
+    Array.isArray((data as Record<string, unknown>).providers)
+  ) {
+    rawEntries = (data as Record<string, unknown>).providers as unknown[];
+  }
+  return rawEntries.filter((x: any) => {
+    if (!x || typeof x !== 'object') return false;
+    if (String(x.type || '').trim().toLowerCase() === 'source') return false;
+    return (
+      typeof x.value === 'string' &&
+      VALID_PROVIDER_VALUE.test(x.value.trim()) &&
+      typeof x.display_name === 'string' &&
+      x.display_name.trim().length > 0 &&
+      !x.disabled
+    );
+  }) as PluginManifestEntry[];
+}
+
+function validateModuleVersionHeader(
+  code: string,
+  providerId: string,
+  version: string,
+  moduleName: string
+): void {
+  const prefix = code.slice(0, 512);
+  const match =
+    /^\uFEFF?\/\/ @vega-provider ([A-Za-z0-9_.-]+)\r?\n\/\/ @vega-version ([A-Za-z0-9_.+-]+)(?:\r?\n|$)/.exec(
+      prefix
+    );
+  if (!match) return;
+  if (match[1] !== providerId || match[2] !== version) {
+    throw new Error(
+      `Module ${providerId}/${moduleName}.js version mismatch (got ${match[1]} v${match[2]}, expected v${version})`
+    );
+  }
+}
 
 const MANIFEST_CACHE_KEY = 'modflix_vega_engine_manifest_v1';
 const MOD_CACHE_PREFIX = 'modflix_vega_engine_mod_v1:';
@@ -60,6 +105,23 @@ function createPluginKvStore(providerId: string) {
       } catch {
         return false;
       }
+    },
+    keys: async (): Promise<string[]> => {
+      try {
+        const prefix = `${KV_PREFIX}${providerId}:`;
+        const all = await AsyncStorage.getAllKeys();
+        return all.filter((k) => k.startsWith(prefix)).map((k) => k.slice(prefix.length));
+      } catch {
+        return [];
+      }
+    },
+    clear: async (): Promise<void> => {
+      try {
+        const prefix = `${KV_PREFIX}${providerId}:`;
+        const all = await AsyncStorage.getAllKeys();
+        const drop = all.filter((k) => k.startsWith(prefix));
+        if (drop.length) await AsyncStorage.multiRemove(drop);
+      } catch {}
     },
   };
 }
@@ -144,9 +206,10 @@ export async function loadManifest(
     const res = await modflixFetch(url, { headers: { Accept: 'application/json' } });
     if (!res.ok) throw new Error(`Manifest HTTP ${res.status}`);
     const data = await res.json();
-    const entries: PluginManifestEntry[] = (Array.isArray(data) ? data : []).filter(
-      (x) => x && x.value && x.display_name && !x.disabled
-    );
+    const entries = parseManifestPayload(data);
+    if (entries.length === 0) {
+      throw new Error('Manifest contains no enabled Vega providers');
+    }
     manifestCache = { url, entries };
     await AsyncStorage.setItem(MANIFEST_CACHE_KEY, JSON.stringify({ url, entries })).catch(() => {});
     return entries;
@@ -178,6 +241,10 @@ async function loadPluginModule(
     return mod;
   }
 
+  if (!VALID_PROVIDER_VALUE.test(providerId)) {
+    throw new Error(`Invalid provider ID: ${providerId}`);
+  }
+
   const memKey = `${manifestUrl}:${providerId}:${version}:${moduleName}`;
   if (moduleInstanceCache.has(memKey)) {
     return moduleInstanceCache.get(memKey)!;
@@ -189,27 +256,45 @@ async function loadPluginModule(
   if (!isWebPlatform()) {
     try {
       const cached = await AsyncStorage.getItem(storageKey);
-      if (cached && cached.length > 20) code = cached;
-    } catch {}
+      if (cached && cached.length > 20) {
+        validateModuleVersionHeader(cached, providerId, version, moduleName);
+        code = cached;
+      }
+    } catch {
+      code = '';
+      await AsyncStorage.removeItem(storageKey).catch(() => {});
+    }
   }
 
   if (!code) {
     const base = getBaseFromManifestUrl(manifestUrl);
-    const modUrl = `${base}/dist/${encodeURIComponent(providerId)}/${moduleName}.js`;
+    const modUrl = `${base}/dist/${encodeURIComponent(providerId)}/${moduleName}.js?v=${encodeURIComponent(version)}`;
     const res = await modflixFetch(modUrl, {
       headers: { Accept: 'application/javascript, text/plain, */*' },
     });
     if (!res.ok) throw new Error(`Plugin module ${providerId}/${moduleName}.js HTTP ${res.status}`);
     code = await res.text();
+    validateModuleVersionHeader(code, providerId, version, moduleName);
     if (!isWebPlatform() && code.length > 20) {
       await AsyncStorage.setItem(storageKey, code).catch(() => {});
     }
   }
 
   const mod: { exports: Record<string, any> } = { exports: {} };
+  const scopedFetch = (input: RequestInfo | URL, init?: RequestInit) =>
+    modflixFetch(input, init);
   // eslint-disable-next-line no-new-func
-  const factory = new Function('module', 'exports', 'require', code);
-  factory(mod, mod.exports, () => ({}));
+  const factory = new Function(
+    'module',
+    'exports',
+    'require',
+    'fetch',
+    'globalThis',
+    'self',
+    'window',
+    `"use strict";\n${code}`
+  );
+  factory(mod, mod.exports, () => ({}), scopedFetch, undefined, undefined, undefined);
   moduleInstanceCache.set(memKey, mod.exports);
   return mod.exports;
 }

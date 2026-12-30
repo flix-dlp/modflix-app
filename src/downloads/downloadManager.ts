@@ -43,8 +43,72 @@ export interface DownloadItem {
   createdAt: number;
 }
 
+interface NativeJobCtrl {
+  paused: boolean;
+  cancelled: boolean;
+  aborts: Set<() => void>;
+  abortAll: () => void;
+}
+
 const activeResumables = new Map<string, FileSystem.DownloadResumable>();
-const activeNativeControllers = new Map<string, { paused: boolean; cancelled: boolean }>();
+const activeNativeControllers = new Map<string, NativeJobCtrl>();
+
+async function downloadFileWithTimeout(
+  url: string,
+  destUri: string,
+  headers: Record<string, string>,
+  ctrl: NativeJobCtrl,
+  timeoutMs = 25000
+): Promise<{ status: number; size: number }> {
+  const partUri = `${destUri}.part`;
+  await FileSystem.deleteAsync(partUri, { idempotent: true }).catch(() => {});
+
+  const resumable = FileSystem.createDownloadResumable(url, partUri, { headers });
+  let timedOut = false;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const abort = () => {
+    resumable.pauseAsync().catch(() => {});
+  };
+  ctrl.aborts.add(abort);
+
+  const timeoutPromise = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      timedOut = true;
+      abort();
+      reject(new Error('Segment download timed out'));
+    }, timeoutMs);
+  });
+
+  try {
+    const dlPromise = resumable.downloadAsync();
+    const res = await Promise.race([dlPromise, timeoutPromise]);
+    if (timedOut) throw new Error('Segment download timed out');
+    if (ctrl.paused || ctrl.cancelled) {
+      await FileSystem.deleteAsync(partUri, { idempotent: true }).catch(() => {});
+      return { status: 0, size: 0 };
+    }
+    if (!res) throw new Error('Download aborted');
+    if (res.status < 200 || res.status >= 300) {
+      await FileSystem.deleteAsync(partUri, { idempotent: true }).catch(() => {});
+      return { status: res.status, size: 0 };
+    }
+    const info = await FileSystem.getInfoAsync(partUri);
+    const sz = info.exists ? info.size || 0 : 0;
+    if (sz <= 0) {
+      await FileSystem.deleteAsync(partUri, { idempotent: true }).catch(() => {});
+      throw new Error('Empty segment received');
+    }
+    await FileSystem.deleteAsync(destUri, { idempotent: true }).catch(() => {});
+    await FileSystem.moveAsync({ from: partUri, to: destUri });
+    return { status: res.status, size: sz };
+  } catch (e) {
+    await FileSystem.deleteAsync(partUri, { idempotent: true }).catch(() => {});
+    throw e;
+  } finally {
+    if (timer) clearTimeout(timer);
+    ctrl.aborts.delete(abort);
+  }
+}
 
 export function isHlsStream(stream: Pick<PluginStream, 'type' | 'link'>): boolean {
   const t = String(stream.type || '').toLowerCase();
@@ -303,7 +367,19 @@ async function runNativeHlsJob(params: {
   onUpdate: (patch: Partial<DownloadItem> & { id: string }) => void;
 }) {
   const { item, threads, onUpdate } = params;
-  const ctrl = { paused: false, cancelled: false };
+  const ctrl: NativeJobCtrl = {
+    paused: false,
+    cancelled: false,
+    aborts: new Set(),
+    abortAll() {
+      for (const fn of Array.from(this.aborts)) {
+        try {
+          fn();
+        } catch {}
+      }
+      this.aborts.clear();
+    },
+  };
   activeNativeControllers.set(item.id, ctrl);
 
   const safeId = item.id.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32);
@@ -384,7 +460,10 @@ async function runNativeHlsJob(params: {
       const keyUri = `${jobDir}${keyFile}`;
       const info = await FileSystem.getInfoAsync(keyUri);
       if (!info.exists || !info.size) {
-        await FileSystem.downloadAsync(kUrl, keyUri, { headers: item.headers });
+        const kRes = await downloadFileWithTimeout(kUrl, keyUri, item.headers, ctrl, 20000);
+        if (kRes.status < 200 || kRes.status >= 300 || kRes.size <= 0) {
+          throw new Error(`AES key HTTP ${kRes.status}`);
+        }
       }
       localKeyMap.set(kUrl, keyFile);
     }
@@ -395,7 +474,10 @@ async function runNativeHlsJob(params: {
       const initUri = `${jobDir}init.mp4`;
       const info = await FileSystem.getInfoAsync(initUri);
       if (!info.exists || !info.size) {
-        await FileSystem.downloadAsync(initMapUrl, initUri, { headers: item.headers });
+        const iRes = await downloadFileWithTimeout(initMapUrl, initUri, item.headers, ctrl, 25000);
+        if (iRes.status < 200 || iRes.status >= 300 || iRes.size <= 0) {
+          throw new Error(`Init segment HTTP ${iRes.status}`);
+        }
       }
     }
 
@@ -464,20 +546,15 @@ async function runNativeHlsJob(params: {
         let ok = false;
         let lastErr: any;
         for (let attempt = 0; attempt < 3; attempt++) {
-          if (ctrl.paused || ctrl.cancelled) return;
+          if (ctrl.paused || ctrl.cancelled || fatalErr) return;
           try {
-            const dl = await FileSystem.downloadAsync(seg.url, segUri, {
-              headers: item.headers,
-            });
-            if (dl.status >= 200 && dl.status < 300) {
-              const info = await FileSystem.getInfoAsync(segUri);
-              const sz = info.exists ? info.size || 0 : 0;
-              if (sz > 0) {
-                segDone++;
-                emit(sz);
-                ok = true;
-                break;
-              }
+            const dl = await downloadFileWithTimeout(seg.url, segUri, item.headers, ctrl, 25000);
+            if (ctrl.paused || ctrl.cancelled) return;
+            if (dl.status >= 200 && dl.status < 300 && dl.size > 0) {
+              segDone++;
+              emit(dl.size);
+              ok = true;
+              break;
             }
             lastErr = new Error(`Segment HTTP ${dl.status}`);
           } catch (e) {
@@ -487,6 +564,7 @@ async function runNativeHlsJob(params: {
         }
         if (!ok && !ctrl.paused && !ctrl.cancelled) {
           fatalErr = lastErr || new Error('Segment failed');
+          ctrl.abortAll();
           break;
         }
       }
@@ -540,6 +618,10 @@ async function runNativeHlsJob(params: {
     await FileSystem.writeAsStringAsync(localPlaylistUri, m3u8Lines.join('\n'), {
       encoding: FileSystem.EncodingType.UTF8,
     });
+    const plInfo = await FileSystem.getInfoAsync(localPlaylistUri);
+    if (!plInfo.exists || (plInfo.size || 0) <= 0) {
+      throw new Error('Failed to finalize offline playlist');
+    }
 
     onUpdate({
       id: item.id,
@@ -583,6 +665,8 @@ async function runNativeDirectJob(params: {
   const startTs = Date.now();
   let lastBytes = 0;
   let lastTs = startTs;
+  let lastProgressTs = startTs;
+  let stalled = false;
 
   const resumable = FileSystem.createDownloadResumable(
     item.url,
@@ -590,9 +674,10 @@ async function runNativeDirectJob(params: {
     { headers: item.headers || {} },
     (p) => {
       const now = Date.now();
+      if (p.totalBytesWritten > lastBytes) lastProgressTs = now;
       const dt = (now - lastTs) / 1000;
       const total = p.totalBytesExpectedToWrite > 0 ? p.totalBytesExpectedToWrite : 0;
-      const ratio = total > 0 ? Math.max(0, Math.min(1, p.totalBytesWritten / total)) : 0;
+      const ratio = total > 0 ? Math.max(0, Math.min(0.99, p.totalBytesWritten / total)) : 0;
       let speedBps = 0;
       if (dt >= 0.4) {
         speedBps = Math.max(0, (p.totalBytesWritten - lastBytes) / dt);
@@ -613,19 +698,34 @@ async function runNativeDirectJob(params: {
     }
   );
   activeResumables.set(item.id, resumable);
+  let watchdog: ReturnType<typeof setInterval> | null = null;
+  const stallPromise = new Promise<never>((_, reject) => {
+    watchdog = setInterval(() => {
+      if (Date.now() - lastProgressTs > 60000) {
+        stalled = true;
+        resumable.pauseAsync().catch(() => {});
+        reject(new Error('Download stalled — tap Resume to continue'));
+      }
+    }, 5000);
+  });
 
   try {
-    const res = await resumable.downloadAsync();
+    const res = await Promise.race([resumable.downloadAsync(), stallPromise]);
     activeResumables.delete(item.id);
+    if (stalled) throw new Error('Download stalled — tap Resume to continue');
     if (!res) return; // paused
     if (res.status < 200 || res.status >= 300) {
       throw new Error(`HTTP ${res.status}`);
     }
+    const finalInfo = await FileSystem.getInfoAsync(res.uri);
+    const finalSize = finalInfo.exists ? finalInfo.size || 0 : 0;
     onUpdate({
       id: item.id,
       status: 'completed',
       mode: 'direct',
       progress: 1,
+      bytesWritten: finalSize > 0 ? finalSize : lastBytes,
+      totalBytes: finalSize > 0 ? finalSize : lastBytes,
       speedBps: 0,
       etaSec: 0,
       localUri: res.uri,
@@ -640,6 +740,8 @@ async function runNativeDirectJob(params: {
       etaSec: null,
       error: e?.message || 'Download failed',
     });
+  } finally {
+    if (watchdog) clearInterval(watchdog);
   }
 }
 
@@ -708,6 +810,7 @@ export async function pauseDownload(
   const hlsCtrl = activeNativeControllers.get(item.id);
   if (hlsCtrl) {
     hlsCtrl.paused = true;
+    hlsCtrl.abortAll();
     onUpdate({ id: item.id, status: 'paused', speedBps: 0, etaSec: null });
     return;
   }
@@ -763,6 +866,7 @@ export async function cancelAndDeleteDownload(item: DownloadItem): Promise<void>
   const hlsCtrl = activeNativeControllers.get(item.id);
   if (hlsCtrl) {
     hlsCtrl.cancelled = true;
+    hlsCtrl.abortAll();
     activeNativeControllers.delete(item.id);
   }
   const active = activeResumables.get(item.id);

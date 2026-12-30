@@ -3,9 +3,11 @@ import {
   ActivityIndicator,
   Linking,
   Modal,
+  NativeModules,
   Platform,
   Pressable,
   ScrollView,
+  Share,
   StyleSheet,
   Text,
   View,
@@ -342,16 +344,27 @@ export default function PlayerScreen() {
         await navigator.clipboard.writeText(rawUrl).catch(() => {});
       }
       if (Platform.OS === 'android') {
-        const intentUrl = `intent:${rawUrl}#Intent;package=is.xyz.mpv;type=video/*;end`;
-        await Linking.openURL(intentUrl).catch(() => Linking.openURL(rawUrl));
+        const extMod = NativeModules.ExternalPlayerModule;
+        if (extMod && typeof extMod.openVideo === 'function') {
+          await extMod.openVideo(
+            rawUrl,
+            'video/*',
+            currentEpLabel ? `${payload?.title || 'ModFlix'} - ${currentEpLabel}` : payload?.title || 'ModFlix',
+            activeStream.headers && Object.keys(activeStream.headers).length > 0
+              ? activeStream.headers
+              : null
+          );
+          return;
+        }
+        showToast('No video player found — install VLC, MX Player, or mpv');
       } else {
         await Linking.openURL(`mpv://${rawUrl}`).catch(() => {});
+        showToast('Opening in mpv (URL copied)');
       }
-      showToast('Opening in mpv (URL copied)');
-    } catch {
-      showToast('Stream URL copied — open in mpv');
+    } catch (e: any) {
+      showToast(e?.message || 'No video player app found — install VLC, MX Player, or mpv');
     }
-  }, [activeStream?.link, showToast]);
+  }, [activeStream?.link, activeStream?.headers, currentEpLabel, payload?.title, showToast]);
 
   const copyStreamUrl = useCallback(async () => {
     if (!activeStream?.link) return;
@@ -360,12 +373,12 @@ export default function PlayerScreen() {
         await navigator.clipboard.writeText(activeStream.link);
         showToast('Direct stream URL copied');
       } else {
-        await Linking.openURL(activeStream.link);
+        await Share.share({ message: activeStream.link, title: payload?.title || 'Stream URL' });
       }
     } catch {
-      showToast('Could not copy stream URL');
+      showToast('Could not share stream URL');
     }
-  }, [activeStream?.link, showToast]);
+  }, [activeStream?.link, payload?.title, showToast]);
 
   const handleBack = async () => {
     await playerRef.current?.prepareForExit().catch(() => {});
@@ -563,7 +576,7 @@ export default function PlayerScreen() {
           </Text>
           <Pressable style={styles.errActionBtn} onPress={openInExternalMpv}>
             <ExternalLink size={12} color="#000" />
-            <Text style={styles.errActionText}>mpv</Text>
+            <Text style={styles.errActionText}>Player</Text>
           </Pressable>
           {availableStreams.length > 1 ? (
             <Pressable style={styles.errActionBtn} onPress={() => setServerModal(true)}>
@@ -627,7 +640,7 @@ export default function PlayerScreen() {
               >
                 <ExternalLink size={14} color={theme.accentFg} />
                 <Text style={[styles.mpvBtnText, { color: theme.accentFg }]}>
-                  Open in mpv
+                  External Player
                 </Text>
               </Pressable>
               <Pressable

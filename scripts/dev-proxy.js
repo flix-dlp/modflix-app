@@ -260,15 +260,34 @@ function ivForSegment(keySpec, seq) {
   return buf;
 }
 
-function runFfmpeg(args) {
+function runFfmpeg(args, timeoutMs = 120000) {
   return new Promise((resolve, reject) => {
-    const proc = spawn('ffmpeg', args, { stdio: ['ignore', 'ignore', 'pipe'] });
+    const proc = spawn('ffmpeg', ['-nostdin', '-loglevel', 'error', ...args], {
+      stdio: ['ignore', 'ignore', 'pipe'],
+    });
     let stderr = '';
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      try {
+        proc.kill('SIGKILL');
+      } catch {}
+      reject(new Error(`ffmpeg timed out after ${Math.round(timeoutMs / 1000)}s`));
+    }, timeoutMs);
     proc.stderr.on('data', (d) => {
       if (stderr.length < 4000) stderr += d.toString();
     });
-    proc.on('error', reject);
+    proc.on('error', (err) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      reject(err);
+    });
     proc.on('close', (code) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
       if (code === 0) resolve();
       else reject(new Error(`ffmpeg exit ${code}: ${stderr.slice(-300)}`));
     });
@@ -557,7 +576,10 @@ async function runHlsJob(job) {
       job.outputExt = 'mp4';
       job.filename = `${baseName}.mp4`;
     } catch {
-      // Fallback: raw concatenated TS/MP4
+      // Remove any partial remuxed file before falling back to raw concatenated TS/MP4
+      try {
+        if (fs.existsSync(finalMp4)) fs.unlinkSync(finalMp4);
+      } catch {}
       const fallbackPath = path.join(dir, `${baseName}.${isFmp4 ? 'mp4' : 'ts'}`);
       await stitchFiles(isFmp4 ? [initPath, ...segPaths] : segPaths, fallbackPath);
       job.outputPath = fallbackPath;
@@ -664,24 +686,47 @@ async function runDirectJob(job) {
           const ws = fs.createWriteStream(p.path, { flags: existing > 0 ? 'a' : 'w' });
           const rs = Readable.fromWeb(res.body);
           await new Promise((resolve, reject) => {
+            let idleTimer = null;
+            const clearIdle = () => {
+              if (idleTimer) {
+                clearTimeout(idleTimer);
+                idleTimer = null;
+              }
+            };
+            const bumpIdle = () => {
+              clearIdle();
+              idleTimer = setTimeout(() => {
+                rs.destroy();
+                ws.end();
+                reject(new Error('Chunk stalled (45s inactivity)'));
+              }, 45000);
+            };
             const onAbort = () => {
+              clearIdle();
               rs.destroy();
               ws.end();
               reject(new Error('ABORTED'));
             };
+            bumpIdle();
             signal.addEventListener('abort', onAbort, { once: true });
-            rs.on('data', (chunk) => recordSpeed(job, chunk.length));
+            rs.on('data', (chunk) => {
+              bumpIdle();
+              recordSpeed(job, chunk.length);
+            });
             rs.on('error', (err) => {
+              clearIdle();
               signal.removeEventListener('abort', onAbort);
               ws.end();
               reject(err);
             });
             ws.on('error', (err) => {
+              clearIdle();
               signal.removeEventListener('abort', onAbort);
               rs.destroy();
               reject(err);
             });
             ws.on('finish', () => {
+              clearIdle();
               signal.removeEventListener('abort', onAbort);
               resolve();
             });
@@ -734,24 +779,47 @@ async function runDirectJob(job) {
     const rs = Readable.fromWeb(res.body);
     try {
       await new Promise((resolve, reject) => {
+        let idleTimer = null;
+        const clearIdle = () => {
+          if (idleTimer) {
+            clearTimeout(idleTimer);
+            idleTimer = null;
+          }
+        };
+        const bumpIdle = () => {
+          clearIdle();
+          idleTimer = setTimeout(() => {
+            rs.destroy();
+            ws.end();
+            reject(new Error('Download stalled (45s inactivity)'));
+          }, 45000);
+        };
         const onAbort = () => {
+          clearIdle();
           rs.destroy();
           ws.end();
           reject(new Error('ABORTED'));
         };
+        bumpIdle();
         signal.addEventListener('abort', onAbort, { once: true });
-        rs.on('data', (chunk) => recordSpeed(job, chunk.length));
+        rs.on('data', (chunk) => {
+          bumpIdle();
+          recordSpeed(job, chunk.length);
+        });
         rs.on('error', (err) => {
+          clearIdle();
           signal.removeEventListener('abort', onAbort);
           ws.end();
           reject(err);
         });
         ws.on('error', (err) => {
+          clearIdle();
           signal.removeEventListener('abort', onAbort);
           rs.destroy();
           reject(err);
         });
         ws.on('finish', () => {
+          clearIdle();
           signal.removeEventListener('abort', onAbort);
           resolve();
         });

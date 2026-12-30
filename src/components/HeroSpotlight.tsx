@@ -1,8 +1,8 @@
 import React from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Image } from 'expo-image';
 import { Bookmark, BookmarkCheck, Info, Play, Star } from 'lucide-react-native';
 import { ScrimGradient } from '@/components/ScrimGradient';
+import { SmartImage } from '@/components/SmartImage';
 import type { PluginPost } from '@/plugins/types';
 import { radius, rgbaFromHex, useTheme } from '@/theme';
 
@@ -89,9 +89,9 @@ export function HeroSpotlight({
           accessibilityLabel={`Open ${hero.title}`}
         >
           {hero.background || hero.image ? (
-            <Image
+            <SmartImage
               key={hero.link}
-              source={{ uri: hero.background || hero.image }}
+              uri={hero.background || hero.image}
               style={StyleSheet.absoluteFill}
               contentFit="cover"
               transition={450}
@@ -131,9 +131,9 @@ export function HeroSpotlight({
         <View pointerEvents="box-none" style={styles.contentStage}>
           {/* Clearlogo PNG or bold editorial title */}
           {hero.logo ? (
-            <Image
+            <SmartImage
               key={`logo-${hero.link}`}
-              source={{ uri: hero.logo }}
+              uri={hero.logo}
               style={styles.heroLogo}
               contentFit="contain"
               transition={320}

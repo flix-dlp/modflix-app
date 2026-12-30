@@ -1,8 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Image } from 'expo-image';
 import { Bookmark, BookmarkCheck, Film, Play, Star } from 'lucide-react-native';
 import { ScrimGradient } from '@/components/ScrimGradient';
+import { SmartImage } from '@/components/SmartImage';
 import type { PluginPost } from '@/plugins/types';
 import { useAppStore } from '@/store/useAppStore';
 import { radius, useTheme } from '@/theme';
@@ -33,6 +33,9 @@ export function MediaCard({
   const height = Math.round(width * 1.48);
   const [hovered, setHovered] = useState(false);
   const [imgFailed, setImgFailed] = useState(false);
+  useEffect(() => {
+    setImgFailed(false);
+  }, [item.image]);
 
   const metaParts: string[] = [];
   if (item.year) metaParts.push(String(item.year));
@@ -114,12 +117,12 @@ export function MediaCard({
         ]}
       >
         {item.image && !imgFailed ? (
-          <Image
-            source={{ uri: item.image }}
+          <SmartImage
+            uri={item.image}
             style={styles.poster}
             contentFit="cover"
             transition={260}
-            onError={() => setImgFailed(true)}
+            onFinalError={() => setImgFailed(true)}
           />
         ) : (
           <View style={[styles.poster, styles.placeholder, { backgroundColor: theme.bgElevated }]}>

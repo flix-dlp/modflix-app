@@ -14,6 +14,7 @@ export interface StreamResolveTarget {
   type: 'movie' | 'series';
   season?: number;
   episode?: number;
+  preferredProviderId?: string;
 }
 
 export interface PrimaryStreamSource {
@@ -155,10 +156,10 @@ async function resolveFromOnePlugin(
 }
 
 /**
- * Parallel Multi-Plugin Vega Stream Engine.
- * - If `primary` is supplied, the item's own Vega plugin resolves its exact link directly
- *   (fast, zero title-matching ambiguity).
- * - Simultaneously queries all other enabled Vega plugins in parallel for extra servers/qualities.
+ * Vega Stream Resolver.
+ * - When `onlyPrimary` is true and `primary` is supplied, queries ONLY the selected plugin
+ *   (no other providers appear in Streams or Downloads).
+ * - Otherwise queries `primary` first and other enabled plugins in parallel.
  */
 export async function resolveStreamsAcrossPlugins(
   manifestUrl: string,
@@ -166,20 +167,38 @@ export async function resolveStreamsAcrossPlugins(
   target: StreamResolveTarget,
   onUpdate: (streams: PluginStream[], statuses: PluginResolveStatus[]) => void,
   signal?: AbortSignal,
-  primary?: PrimaryStreamSource
+  primary?: PrimaryStreamSource,
+  onlyPrimary = false
 ): Promise<{ streams: PluginStream[]; statuses: PluginResolveStatus[] }> {
   const manifest = await loadManifest(manifestUrl);
-  const others = manifest.filter(
-    (p) =>
-      !disabledProviderIds.includes(p.value) &&
-      (!primary || p.value !== primary.entry.value)
-  );
-
   type TaskItem = { plugin: PluginManifestEntry; directLink?: string };
-  const tasks: TaskItem[] = [
-    ...(primary ? [{ plugin: primary.entry, directLink: primary.link }] : []),
-    ...others.map((plugin) => ({ plugin })),
-  ];
+  let tasks: TaskItem[];
+
+  if (onlyPrimary) {
+    if (primary) {
+      tasks = [{ plugin: primary.entry, directLink: primary.link }];
+    } else if (target.preferredProviderId) {
+      const picked = manifest.find((p) => p.value === target.preferredProviderId);
+      tasks = picked ? [{ plugin: picked }] : [];
+    } else {
+      tasks = [];
+    }
+  } else {
+    const others = manifest.filter(
+      (p) =>
+        !disabledProviderIds.includes(p.value) &&
+        (!primary || p.value !== primary.entry.value)
+    );
+    tasks = [
+      ...(primary ? [{ plugin: primary.entry, directLink: primary.link }] : []),
+      ...others.map((plugin) => ({ plugin })),
+    ];
+  }
+
+  if (tasks.length === 0) {
+    onUpdate([], []);
+    return { streams: [], statuses: [] };
+  }
 
   const statuses: PluginResolveStatus[] = tasks.map((t) => ({
     providerId: t.plugin.value,
