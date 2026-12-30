@@ -403,11 +403,10 @@ export function PlayerControls(props: PlayerControlsProps) {
               ) : null}
             </View>
 
-            {mediaInfo ? (
+            {mediaInfo?.height ? (
               <View style={styles.metaBadge}>
                 <Text style={styles.metaBadgeText}>
-                  {mediaInfo.height ? `${mediaInfo.height}p` : mediaInfo.engine.toUpperCase()}
-                  {mediaInfo.height ? ` · ${mediaInfo.engine}` : ''}
+                  {mediaInfo.height >= 2160 ? '4K' : `${mediaInfo.height}p`}
                 </Text>
               </View>
             ) : null}
@@ -462,8 +461,7 @@ export function PlayerControls(props: PlayerControlsProps) {
             <Pressable
               style={({ pressed }) => [
                 styles.playBtn,
-                { backgroundColor: theme.accent },
-                pressed && { transform: [{ scale: 0.93 }], opacity: 0.9 },
+                pressed && { transform: [{ scale: 0.93 }], backgroundColor: 'rgba(255,255,255,0.2)' },
               ]}
               onPress={() => {
                 onUserActivity?.();
@@ -472,14 +470,14 @@ export function PlayerControls(props: PlayerControlsProps) {
               accessibilityLabel={isPlaying ? 'Pause' : 'Play'}
             >
               {isBuffering ? (
-                <ActivityIndicator size="small" color={theme.accentFg} />
+                <ActivityIndicator size="small" color="#FFF" />
               ) : isPlaying ? (
-                <Pause size={30} color={theme.accentFg} fill={theme.accentFg} />
+                <Pause size={30} color="#FFF" fill="#FFF" />
               ) : (
                 <Play
                   size={30}
-                  color={theme.accentFg}
-                  fill={theme.accentFg}
+                  color="#FFF"
+                  fill="#FFF"
                   style={{ marginLeft: 3 }}
                 />
               )}
@@ -572,25 +570,137 @@ export function PlayerControls(props: PlayerControlsProps) {
               </View>
             </View>
 
-            {/* Horizontal scrollable compact mobile pill toolbar */}
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.actionsRow}
-            >
-              <View style={styles.volumeGroup}>
+            {/* Nuvio-style clean bottom action bar */}
+            <View style={styles.nuvioBar}>
+              <Pressable
+                style={({ pressed }) => [styles.nuvioAction, pressed && { opacity: 0.65 }]}
+                onPress={() => {
+                  onUserActivity?.();
+                  openTracksSheet('audio');
+                }}
+              >
+                <Headphones
+                  size={18}
+                  color={audioTracks.length > 1 ? theme.emerald : '#FFF'}
+                />
+                <Text
+                  style={[
+                    styles.nuvioActionLabel,
+                    audioTracks.length > 1 && { color: theme.emerald },
+                  ]}
+                  numberOfLines={1}
+                >
+                  {audioChipLabel}
+                </Text>
+              </Pressable>
+
+              <Pressable
+                style={({ pressed }) => [styles.nuvioAction, pressed && { opacity: 0.65 }]}
+                onPress={() => {
+                  onUserActivity?.();
+                  openTracksSheet('sub');
+                }}
+              >
+                <Captions
+                  size={19}
+                  color={activeSubTrack ? theme.sky : '#FFF'}
+                />
+                <Text
+                  style={[
+                    styles.nuvioActionLabel,
+                    activeSubTrack && { color: theme.sky },
+                  ]}
+                  numberOfLines={1}
+                >
+                  {activeSubTrack
+                    ? formatTrackChipLabel(activeSubTrack, 'CC')
+                    : subTracks.length > 0
+                      ? `CC (${subTracks.length})`
+                      : 'CC'}
+                </Text>
+              </Pressable>
+
+              <Pressable
+                style={({ pressed }) => [styles.nuvioAction, pressed && { opacity: 0.65 }]}
+                onPress={() => {
+                  onUserActivity?.();
+                  setSpeedOpen(true);
+                }}
+              >
+                <Gauge size={18} color={speed !== 1 ? theme.accentBright : '#FFF'} />
+                <Text
+                  style={[
+                    styles.nuvioActionLabel,
+                    speed !== 1 && { color: theme.accentBright },
+                  ]}
+                >
+                  {speed}x
+                </Text>
+              </Pressable>
+
+              {onCycleResizeMode ? (
                 <Pressable
-                  style={styles.volumeIconBtn}
+                  style={({ pressed }) => [styles.nuvioAction, pressed && { opacity: 0.65 }]}
+                  onPress={() => {
+                    onUserActivity?.();
+                    onCycleResizeMode();
+                  }}
+                >
+                  <Scan size={18} color="#FFF" />
+                  <Text style={styles.nuvioActionLabel}>{RESIZE_LABELS[resizeMode]}</Text>
+                </Pressable>
+              ) : null}
+
+              {hasEpisodes && onOpenEpisodes ? (
+                <Pressable
+                  style={({ pressed }) => [styles.nuvioAction, pressed && { opacity: 0.65 }]}
+                  onPress={() => {
+                    onUserActivity?.();
+                    onOpenEpisodes();
+                  }}
+                >
+                  <ListVideo size={18} color="#FFF" />
+                  <Text style={styles.nuvioActionLabel}>Episodes</Text>
+                </Pressable>
+              ) : null}
+
+              {nextEpisodeLabel && onNextEpisode ? (
+                <Pressable
+                  style={({ pressed }) => [styles.nuvioAction, pressed && { opacity: 0.65 }]}
+                  onPress={() => {
+                    onUserActivity?.();
+                    onNextEpisode();
+                  }}
+                  disabled={nextLoading}
+                >
+                  <SkipForward size={18} color={theme.emerald} fill={theme.emerald} />
+                  <Text style={[styles.nuvioActionLabel, { color: theme.emerald }]}>
+                    {nextLoading ? 'Loading…' : 'Next'}
+                  </Text>
+                </Pressable>
+              ) : null}
+
+              <View style={styles.nuvioMuteWrap}>
+                <Pressable
+                  style={({ pressed }) => [styles.nuvioAction, pressed && { opacity: 0.65 }]}
                   onPress={() => {
                     onUserActivity?.();
                     onToggleMute();
                   }}
                 >
                   {muted || volume <= 0 ? (
-                    <VolumeX size={15} color={theme.danger} />
+                    <VolumeX size={18} color={theme.danger} />
                   ) : (
-                    <Volume2 size={15} color="#FFF" />
+                    <Volume2 size={18} color="#FFF" />
                   )}
+                  <Text
+                    style={[
+                      styles.nuvioActionLabel,
+                      (muted || volume <= 0) && { color: theme.danger },
+                    ]}
+                  >
+                    {muted || volume <= 0 ? 'Muted' : 'Sound'}
+                  </Text>
                 </Pressable>
                 {Platform.OS === 'web' && onChangeVolume ? (
                   <input
@@ -603,131 +713,18 @@ export function PlayerControls(props: PlayerControlsProps) {
                       onChangeVolume(Number(e.target.value));
                     }}
                     style={{
-                      width: 66,
-                      accentColor: theme.accent,
+                      width: 64,
+                      accentColor: '#FFFFFF',
                       cursor: 'pointer',
-                      marginRight: 8,
+                      marginLeft: 2,
                     }}
                   />
                 ) : null}
               </View>
 
-              <Pressable
-                style={[
-                  styles.chipBtn,
-                  audioTracks.length > 1 && {
-                    backgroundColor: 'rgba(34,211,124,0.18)',
-                    borderColor: 'rgba(34,211,124,0.4)',
-                  },
-                ]}
-                onPress={() => {
-                  onUserActivity?.();
-                  openTracksSheet('audio');
-                }}
-              >
-                <Headphones
-                  size={14}
-                  color={audioTracks.length > 1 ? theme.emerald : '#FFF'}
-                />
-                <Text
-                  style={[
-                    styles.chipText,
-                    audioTracks.length > 1 && { color: theme.emerald },
-                  ]}
-                  numberOfLines={1}
-                >
-                  {audioChipLabel}
-                </Text>
-              </Pressable>
-
-              <Pressable
-                style={[
-                  styles.chipBtn,
-                  activeSubTrack && {
-                    backgroundColor: 'rgba(56,189,248,0.18)',
-                    borderColor: 'rgba(56,189,248,0.42)',
-                  },
-                ]}
-                onPress={() => {
-                  onUserActivity?.();
-                  openTracksSheet('sub');
-                }}
-              >
-                <Captions
-                  size={15}
-                  color={activeSubTrack ? theme.sky : '#FFF'}
-                />
-                <Text
-                  style={[
-                    styles.chipText,
-                    activeSubTrack && { color: theme.sky },
-                  ]}
-                  numberOfLines={1}
-                >
-                  {activeSubTrack
-                    ? `CC · ${formatTrackChipLabel(activeSubTrack, 'On')}`
-                    : subTracks.length > 0
-                      ? `CC (${subTracks.length})`
-                      : 'CC'}
-                </Text>
-              </Pressable>
-
-              <Pressable
-                style={styles.chipBtn}
-                onPress={() => {
-                  onUserActivity?.();
-                  setSpeedOpen(true);
-                }}
-              >
-                <Gauge size={14} color="#FFF" />
-                <Text style={styles.chipText}>{speed}x</Text>
-              </Pressable>
-
-              {onCycleResizeMode ? (
-                <Pressable
-                  style={styles.chipBtn}
-                  onPress={() => {
-                    onUserActivity?.();
-                    onCycleResizeMode();
-                  }}
-                >
-                  <Scan size={14} color="#FFF" />
-                  <Text style={styles.chipText}>{RESIZE_LABELS[resizeMode]}</Text>
-                </Pressable>
-              ) : null}
-
-              {hasEpisodes && onOpenEpisodes ? (
-                <Pressable
-                  style={styles.chipBtn}
-                  onPress={() => {
-                    onUserActivity?.();
-                    onOpenEpisodes();
-                  }}
-                >
-                  <ListVideo size={15} color="#FFF" />
-                  <Text style={styles.chipText}>Episodes</Text>
-                </Pressable>
-              ) : null}
-
-              {nextEpisodeLabel && onNextEpisode ? (
-                <Pressable
-                  style={[styles.chipBtn, styles.chipBtnHighlight]}
-                  onPress={() => {
-                    onUserActivity?.();
-                    onNextEpisode();
-                  }}
-                  disabled={nextLoading}
-                >
-                  <SkipForward size={14} color="#000" fill="#000" />
-                  <Text style={[styles.chipText, { color: '#000' }]}>
-                    {nextLoading ? 'Loading…' : 'Next Ep'}
-                  </Text>
-                </Pressable>
-              ) : null}
-
               {Platform.OS === 'web' && onToggleFullscreen ? (
                 <Pressable
-                  style={styles.chipBtn}
+                  style={({ pressed }) => [styles.nuvioAction, pressed && { opacity: 0.65 }]}
                   onPress={() => {
                     onUserActivity?.();
                     onToggleFullscreen();
@@ -735,13 +732,16 @@ export function PlayerControls(props: PlayerControlsProps) {
                   accessibilityLabel={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
                 >
                   {isFullscreen ? (
-                    <Minimize2 size={14} color="#FFF" />
+                    <Minimize2 size={18} color="#FFF" />
                   ) : (
-                    <Maximize2 size={14} color="#FFF" />
+                    <Maximize2 size={18} color="#FFF" />
                   )}
+                  <Text style={styles.nuvioActionLabel}>
+                    {isFullscreen ? 'Exit' : 'Full'}
+                  </Text>
                 </Pressable>
               ) : null}
-            </ScrollView>
+            </View>
           </View>
         </View>
       ) : null}
@@ -1145,16 +1145,16 @@ export function PlayerControls(props: PlayerControlsProps) {
 const styles = StyleSheet.create({
   touchLayer: { ...StyleSheet.absoluteFill },
   overlay: { flex: 1, justifyContent: 'space-between' },
-  topScrim: { position: 'absolute', top: 0, left: 0, right: 0, height: 108 },
-  bottomScrim: { position: 'absolute', bottom: 0, left: 0, right: 0, height: 148 },
-  topBar: { flexDirection: 'row', alignItems: 'center', gap: 9 },
+  topScrim: { position: 'absolute', top: 0, left: 0, right: 0, height: 112 },
+  bottomScrim: { position: 'absolute', bottom: 0, left: 0, right: 0, height: 162 },
+  topBar: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   glassIconBtn: {
-    width: 39,
-    height: 39,
-    borderRadius: 19.5,
-    backgroundColor: 'rgba(18,18,24,0.62)',
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: 'rgba(12,12,16,0.52)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.16)',
+    borderColor: 'rgba(255,255,255,0.14)',
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
@@ -1182,44 +1182,50 @@ const styles = StyleSheet.create({
     fontWeight: '900',
   },
   titleWrap: { flex: 1, marginLeft: 2 },
-  title: { color: '#FFF', fontSize: 16, fontWeight: '800', letterSpacing: -0.2 },
-  subTitle: { color: 'rgba(255,255,255,0.72)', fontSize: 11.5, marginTop: 1, fontWeight: '500' },
+  title: { color: '#FFF', fontSize: 16.5, fontWeight: '800', letterSpacing: -0.25 },
+  subTitle: { color: 'rgba(255,255,255,0.72)', fontSize: 12, marginTop: 1, fontWeight: '500' },
   metaBadge: {
     paddingHorizontal: 9,
-    paddingVertical: 4.5,
-    borderRadius: radius.pill,
-    backgroundColor: 'rgba(255,255,255,0.12)',
+    paddingVertical: 4,
+    borderRadius: 6,
+    backgroundColor: 'rgba(255,255,255,0.14)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.16)',
+    borderColor: 'rgba(255,255,255,0.18)',
   },
-  metaBadgeText: { color: '#FFF', fontSize: 10, fontWeight: '700' },
+  metaBadgeText: { color: '#FFF', fontSize: 10.5, fontWeight: '800', letterSpacing: 0.4 },
   centerControls: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 40,
+    gap: 44,
   },
   seekBtn: {
     alignItems: 'center',
     justifyContent: 'center',
-    width: 54,
-    height: 54,
-    borderRadius: 27,
-    backgroundColor: 'rgba(16,16,22,0.58)',
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: 'rgba(12,12,16,0.44)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.16)',
+    borderColor: 'rgba(255,255,255,0.14)',
   },
   seekBtnLabel: { color: '#FFF', fontSize: 9, fontWeight: '800', marginTop: 1 },
   playBtn: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    backgroundColor: 'rgba(14,14,20,0.58)',
+    borderWidth: 1.5,
+    borderColor: 'rgba(255,255,255,0.42)',
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: '#000',
-    shadowOpacity: 0.45,
-    shadowRadius: 20,
+    shadowOpacity: 0.48,
+    shadowRadius: 18,
     shadowOffset: { width: 0, height: 6 },
+    ...(Platform.OS === 'web'
+      ? ({ backdropFilter: 'blur(18px)', WebkitBackdropFilter: 'blur(18px)', cursor: 'pointer' } as any)
+      : null),
   },
   centerBuffer: {
     ...StyleSheet.absoluteFill,
@@ -1310,6 +1316,32 @@ const styles = StyleSheet.create({
     height: 14,
     borderRadius: 7,
     marginLeft: -7,
+  },
+  nuvioBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-around',
+    paddingTop: 4,
+    paddingBottom: 2,
+    gap: 4,
+  },
+  nuvioAction: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 3,
+    minWidth: 52,
+    paddingHorizontal: 6,
+    paddingVertical: 4,
+  },
+  nuvioActionLabel: {
+    color: 'rgba(255,255,255,0.88)',
+    fontSize: 10.5,
+    fontWeight: '700',
+    letterSpacing: 0.1,
+  },
+  nuvioMuteWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
   },
   actionsRow: {
     flexDirection: 'row',

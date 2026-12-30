@@ -261,7 +261,7 @@ export default function DetailsScreen() {
       setGroupIdx(0);
 
       if (!providerParam || !linkParam || providerParam.startsWith('addon:')) {
-        setError('Only Vega plugins are enabled. Open this title from Home or Search.');
+        setError('Open this title from Home or Search.');
         setLoading(false);
         return;
       }
@@ -271,14 +271,14 @@ export default function DetailsScreen() {
         const manifest = await loadManifest(mUrl);
         const found = manifest.find((p) => p.value === providerParam);
         if (!found) {
-          throw new Error(`Vega plugin "${providerParam}" not found in manifest.`);
+          throw new Error(`Server "${providerParam}" not found.`);
         }
         const loaded = await fetchPluginMeta(mUrl, found, linkParam);
         if (cancelled) return;
         setPluginEntry(found);
         setMeta(loaded);
       } catch (e: any) {
-        if (!cancelled) setError(e?.message || 'Could not load details from Vega plugin');
+        if (!cancelled) setError(e?.message || 'Could not load details from server');
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -494,7 +494,7 @@ export default function DetailsScreen() {
         if (extraTask) await extraTask;
       } catch (e: any) {
         if (!ctrl.signal.aborted) {
-          setResolveErr(e?.message || 'Failed to resolve streams from Vega plugins');
+          setResolveErr(e?.message || 'Failed to resolve streams from server');
         }
       } finally {
         if (!ctrl.signal.aborted) setResolving(false);
@@ -850,8 +850,8 @@ export default function DetailsScreen() {
     const add = (label: string, val?: string) => {
       if (val && val.trim()) rows.push({ label, value: val.trim() });
     };
-    add('Plugin', pluginEntry?.display_name || providerParam);
-    rows.push({ label: 'Engine', value: 'Vega Plugin Engine' });
+    add('Server', pluginEntry?.display_name || providerParam);
+    rows.push({ label: 'Engine', value: 'Built-in Local Engine' });
     add('Released', meta?.releaseDate || year);
     add('Runtime', runtime);
     add('Status', status);
@@ -1940,13 +1940,13 @@ export default function DetailsScreen() {
                         { color: downloadMode ? theme.emerald : theme.accentBright },
                       ]}
                     >
-                      {downloadMode ? '1DM DOWNLOADER' : 'VEGA STREAMS'}
+                      {downloadMode ? '1DM DOWNLOADER' : 'AVAILABLE STREAMS'}
                     </Text>
                   </View>
                   <Text style={[styles.streamLiveMeta, { color: theme.textMuted }]}>
                     {resolving
                       ? 'Scanning…'
-                      : `${streams.length} ${streams.length === 1 ? 'stream' : 'streams'} · ${activeProvidersCount} ${activeProvidersCount === 1 ? 'plugin' : 'plugins'}`}
+                      : `${streams.length} ${streams.length === 1 ? 'stream' : 'streams'} · ${activeProvidersCount} ${activeProvidersCount === 1 ? 'server' : 'servers'}`}
                   </Text>
                 </View>
                 <Text style={[styles.modalTitle, { color: theme.text, fontSize: 17 }]} numberOfLines={1}>
@@ -2214,7 +2214,7 @@ export default function DetailsScreen() {
                 <View style={styles.emptyStreamsWrap}>
                   <ActivityIndicator size="small" color={theme.accent} />
                   <Text style={[styles.emptyStreams, { color: theme.textMuted }]}>
-                    Fetching streams from Vega plugins…
+                    Fetching streams from server…
                   </Text>
                 </View>
               ) : null}
@@ -2225,7 +2225,7 @@ export default function DetailsScreen() {
                   <Text style={[styles.emptyStreams, { color: theme.textMuted }]}>
                     {streams.length > 0
                       ? 'No streams match the selected filter.'
-                      : resolveErr || 'No playable streams found across enabled Vega plugins.'}
+                      : resolveErr || 'No playable streams found on this server.'}
                   </Text>
                   <Pressable
                     style={[styles.retryStreamBtn, { backgroundColor: theme.card, borderColor: theme.cardBorderStrong }]}

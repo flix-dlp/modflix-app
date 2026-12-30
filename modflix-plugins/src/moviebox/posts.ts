@@ -1,5 +1,11 @@
 import type { Post, ProviderContext } from '../types';
-import { extractBackdrop, extractPoster, getHomeSubjectsH5, searchSubjectsH5 } from './shared';
+import {
+  extractBackdrop,
+  extractPoster,
+  getHomeOperatingSectionsH5,
+  getHomeSubjectsH5,
+  searchSubjectsH5,
+} from './shared';
 
 function mapSubjects(items: any[]): Post[] {
   const out: Post[] = [];
@@ -62,9 +68,24 @@ export async function getSearchPosts({
     perPage: 24,
     subjectType: 0,
     signal,
+    throwOnError: true,
   });
   return mapSubjects(items);
 }
+
+const HOME_FALLBACK_QUERIES: Record<string, { q: string; type: number }> = {
+  'trending-now': { q: '2025', type: 0 },
+  cinema: { q: '2025', type: 1 },
+  bollywood: { q: 'bollywood', type: 1 },
+  'south-indian': { q: 'south', type: 1 },
+  hollywood: { q: 'hollywood', type: 1 },
+  'free-now': { q: 'hindi', type: 0 },
+  'indian-drama': { q: 'drama', type: 2 },
+  'top-anime': { q: 'anime', type: 0 },
+  'original-k-dramas': { q: 'korean', type: 2 },
+  'original-c-dramas': { q: 'chinese', type: 2 },
+  'original-western-tv': { q: 'series', type: 2 },
+};
 
 export async function getPosts({
   filter,
@@ -77,19 +98,37 @@ export async function getPosts({
   signal?: AbortSignal;
   providerContext: ProviderContext;
 }): Promise<Post[]> {
-  const raw = String(filter || 'home:trending');
-  if (raw === 'home:trending') {
-    const homeItems = await getHomeSubjectsH5(providerContext, signal);
-    const mapped = mapSubjects(homeItems);
-    if (mapped.length > 0) return mapped.slice(0, 28);
-    // Fallback if home endpoint changes layout
-    const fallback = await searchSubjectsH5('2025', providerContext, {
-      page,
-      perPage: 24,
-      subjectType: 0,
-      signal,
-    });
-    return mapSubjects(fallback);
+  const raw = String(filter || 'home:trending-now');
+  if (raw.startsWith('home:')) {
+    const slug = raw.slice('home:'.length);
+    const sections = await getHomeOperatingSectionsH5(providerContext, signal);
+    const exact = sections.get(slug);
+    if (exact && exact.length > 0) {
+      return mapSubjects(exact);
+    }
+    if (slug === 'trending' || slug === 'trending-now') {
+      const homeItems = await getHomeSubjectsH5(providerContext, signal);
+      const mapped = mapSubjects(homeItems);
+      if (mapped.length > 0) return mapped.slice(0, 28);
+    }
+    // Partial match if upstream slightly renames a row title
+    for (const [k, list] of sections.entries()) {
+      if ((k.includes(slug) || slug.includes(k)) && list.length > 0) {
+        return mapSubjects(list);
+      }
+    }
+    // Last fallback: search keyword for this category
+    const fb = HOME_FALLBACK_QUERIES[slug];
+    if (fb) {
+      const fallbackItems = await searchSubjectsH5(fb.q, providerContext, {
+        page,
+        perPage: 24,
+        subjectType: fb.type,
+        signal,
+      });
+      return mapSubjects(fallbackItems);
+    }
+    return [];
   }
 
   const parts = raw.split(':');

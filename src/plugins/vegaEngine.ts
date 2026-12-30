@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { BUNDLED_MANIFEST_ENTRIES, BUNDLED_PLUGIN_MODULES } from './bundledPlugins';
-import { getDevProxyBase, isWebPlatform, modflixFetch } from './http';
+import { getDevProxyBase, modflixFetch } from './http';
 import type {
   PluginCatalog,
   PluginEpisodeLink,
@@ -11,83 +11,24 @@ import type {
   PluginSubtitle,
 } from './types';
 
-// Built-in Vega plugin source (works offline/standalone inside Android APK & Web)
-export const BUNDLED_MANIFEST_URL = 'bundled://modflix-plugins';
+// Local built-in engine (AnyFilm-style: zero remote manifest, zero dynamic eval)
+export const BUNDLED_MANIFEST_URL = 'local://modflix-servers';
 
-// Default remote manifest URL (All-in-One Vega Providers — 10 plugins on GitHub)
-export const DEFAULT_REMOTE_MANIFEST_URL =
-  'https://raw.githubusercontent.com/flix-dlp/vega-providers/main/manifest.json';
-
-const VALID_PROVIDER_VALUE = /^[A-Za-z0-9_.-]+$/;
-
-function parseManifestPayload(data: unknown): PluginManifestEntry[] {
-  let rawEntries: unknown[] = [];
-  if (Array.isArray(data)) {
-    rawEntries = data;
-  } else if (
-    data &&
-    typeof data === 'object' &&
-    Array.isArray((data as Record<string, unknown>).providers)
-  ) {
-    rawEntries = (data as Record<string, unknown>).providers as unknown[];
-  }
-  return rawEntries.filter((x: any) => {
-    if (!x || typeof x !== 'object') return false;
-    if (String(x.type || '').trim().toLowerCase() === 'source') return false;
-    return (
-      typeof x.value === 'string' &&
-      VALID_PROVIDER_VALUE.test(x.value.trim()) &&
-      typeof x.display_name === 'string' &&
-      x.display_name.trim().length > 0 &&
-      !x.disabled
-    );
-  }) as PluginManifestEntry[];
-}
-
-function validateModuleVersionHeader(
-  code: string,
-  providerId: string,
-  version: string,
-  moduleName: string
-): void {
-  const prefix = code.slice(0, 512);
-  const match =
-    /^\uFEFF?\/\/ @vega-provider ([A-Za-z0-9_.-]+)\r?\n\/\/ @vega-version ([A-Za-z0-9_.+-]+)(?:\r?\n|$)/.exec(
-      prefix
-    );
-  if (!match) return;
-  if (match[1] !== providerId || match[2] !== version) {
-    throw new Error(
-      `Module ${providerId}/${moduleName}.js version mismatch (got ${match[1]} v${match[2]}, expected v${version})`
-    );
-  }
-}
-
-const MANIFEST_CACHE_KEY = 'modflix_vega_engine_manifest_v1';
-const MOD_CACHE_PREFIX = 'modflix_vega_engine_mod_v1:';
 const KV_PREFIX = 'modflix_plugin_kv_v1:';
 
-const moduleInstanceCache = new Map<string, Record<string, any>>();
-let manifestCache: { url: string; entries: PluginManifestEntry[] } | null = null;
-
-export function isBundledManifestUrl(url?: string): boolean {
-  const clean = String(url || '').trim();
-  return !clean || clean === BUNDLED_MANIFEST_URL;
+export function isBundledManifestUrl(_url?: string): boolean {
+  return true;
 }
 
 export function getLocalPluginsManifestUrl(): string {
   return `${getDevProxyBase()}/plugins/manifest.json`;
 }
 
-function getBaseFromManifestUrl(manifestUrl: string): string {
-  return manifestUrl.replace(/\/manifest\.json(?:[?#].*)?$/i, '');
-}
-
-function createPluginKvStore(providerId: string) {
+function createServerKvStore(serverId: string) {
   return {
     get: async <T = unknown>(key: string): Promise<T | undefined> => {
       try {
-        const raw = await AsyncStorage.getItem(`${KV_PREFIX}${providerId}:${key}`);
+        const raw = await AsyncStorage.getItem(`${KV_PREFIX}${serverId}:${key}`);
         return raw ? (JSON.parse(raw) as T) : undefined;
       } catch {
         return undefined;
@@ -95,12 +36,12 @@ function createPluginKvStore(providerId: string) {
     },
     set: async (key: string, value: unknown): Promise<void> => {
       try {
-        await AsyncStorage.setItem(`${KV_PREFIX}${providerId}:${key}`, JSON.stringify(value));
+        await AsyncStorage.setItem(`${KV_PREFIX}${serverId}:${key}`, JSON.stringify(value));
       } catch {}
     },
     delete: async (key: string): Promise<boolean> => {
       try {
-        await AsyncStorage.removeItem(`${KV_PREFIX}${providerId}:${key}`);
+        await AsyncStorage.removeItem(`${KV_PREFIX}${serverId}:${key}`);
         return true;
       } catch {
         return false;
@@ -108,7 +49,7 @@ function createPluginKvStore(providerId: string) {
     },
     keys: async (): Promise<string[]> => {
       try {
-        const prefix = `${KV_PREFIX}${providerId}:`;
+        const prefix = `${KV_PREFIX}${serverId}:`;
         const all = await AsyncStorage.getAllKeys();
         return all.filter((k) => k.startsWith(prefix)).map((k) => k.slice(prefix.length));
       } catch {
@@ -117,7 +58,7 @@ function createPluginKvStore(providerId: string) {
     },
     clear: async (): Promise<void> => {
       try {
-        const prefix = `${KV_PREFIX}${providerId}:`;
+        const prefix = `${KV_PREFIX}${serverId}:`;
         const all = await AsyncStorage.getAllKeys();
         const drop = all.filter((k) => k.startsWith(prefix));
         if (drop.length) await AsyncStorage.multiRemove(drop);
@@ -132,7 +73,7 @@ function createProviderContext(providerId: string) {
       'User-Agent':
         'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
     },
-    kvStore: createPluginKvStore(providerId),
+    kvStore: createServerKvStore(providerId),
     fetch: async (
       url: string,
       options?: {
@@ -166,13 +107,23 @@ function createProviderContext(providerId: string) {
             hdrObj[k.toLowerCase()] = v;
           });
         }
-        // Explicitly read headers that React Native OkHttp/whatwg-fetch may skip in forEach
-        for (const hName of ['x-user', 'set-cookie', 'content-type', 'location']) {
+        // Explicitly read headers React Native OkHttp / whatwg-fetch may skip in forEach
+        for (const hName of ['x-user', 'X-User', 'set-cookie', 'Set-Cookie', 'content-type', 'location']) {
           try {
             const val = res.headers.get(hName);
-            if (val && !hdrObj[hName]) hdrObj[hName] = val;
+            const lk = hName.toLowerCase();
+            if (val && !hdrObj[lk]) hdrObj[lk] = val;
           } catch {}
         }
+        try {
+          const getSetCookie = (res.headers as any)?.getSetCookie;
+          if (typeof getSetCookie === 'function') {
+            const cookies: string[] = getSetCookie.call(res.headers);
+            if (Array.isArray(cookies) && cookies.length > 0 && !hdrObj['set-cookie']) {
+              hdrObj['set-cookie'] = cookies.join('; ');
+            }
+          }
+        } catch {}
         let cachedText: string | null = null;
         const textFn = async () => {
           if (cachedText === null) cachedText = await res.text();
@@ -196,134 +147,43 @@ function createProviderContext(providerId: string) {
 }
 
 export async function loadManifest(
-  manifestUrl: string,
-  forceRefresh = false
+  _manifestUrl?: string,
+  _forceRefresh = false
 ): Promise<PluginManifestEntry[]> {
-  const url = manifestUrl.trim() || BUNDLED_MANIFEST_URL;
-
-  if (isBundledManifestUrl(url)) {
-    return BUNDLED_MANIFEST_ENTRIES.filter(
-      (x) => x && x.value && x.display_name && !x.disabled
-    );
-  }
-
-  if (!forceRefresh && manifestCache && manifestCache.url === url) {
-    return manifestCache.entries;
-  }
-
-  try {
-    const res = await modflixFetch(url, { headers: { Accept: 'application/json' } });
-    if (!res.ok) throw new Error(`Manifest HTTP ${res.status}`);
-    const data = await res.json();
-    const entries = parseManifestPayload(data);
-    if (entries.length === 0) {
-      throw new Error('Manifest contains no enabled Vega providers');
-    }
-    manifestCache = { url, entries };
-    await AsyncStorage.setItem(MANIFEST_CACHE_KEY, JSON.stringify({ url, entries })).catch(() => {});
-    return entries;
-  } catch (err) {
-    try {
-      const raw = await AsyncStorage.getItem(MANIFEST_CACHE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed?.url === url && Array.isArray(parsed?.entries) && parsed.entries.length > 0) {
-          return parsed.entries as PluginManifestEntry[];
-        }
-      }
-    } catch {}
-    throw err;
-  }
+  return BUNDLED_MANIFEST_ENTRIES.filter(
+    (x) => x && x.value && x.display_name && !x.disabled
+  );
 }
 
-async function loadPluginModule(
-  manifestUrl: string,
+function getLocalModule(
   providerId: string,
-  moduleName: 'catalog' | 'posts' | 'meta' | 'episodes' | 'stream',
-  version = '1.0.0'
-): Promise<Record<string, any>> {
-  if (isBundledManifestUrl(manifestUrl)) {
-    const mod = BUNDLED_PLUGIN_MODULES[providerId]?.[moduleName];
-    if (!mod) {
-      throw new Error(`Bundled Vega plugin module not found: ${providerId}/${moduleName}`);
-    }
-    return mod;
+  moduleName: 'catalog' | 'posts' | 'meta' | 'episodes' | 'stream'
+): Record<string, any> {
+  const mod = BUNDLED_PLUGIN_MODULES[providerId]?.[moduleName];
+  if (!mod) {
+    throw new Error(`Built-in server module not found: ${providerId}/${moduleName}`);
   }
-
-  if (!VALID_PROVIDER_VALUE.test(providerId)) {
-    throw new Error(`Invalid provider ID: ${providerId}`);
-  }
-
-  const memKey = `${manifestUrl}:${providerId}:${version}:${moduleName}`;
-  if (moduleInstanceCache.has(memKey)) {
-    return moduleInstanceCache.get(memKey)!;
-  }
-
-  const storageKey = `${MOD_CACHE_PREFIX}${memKey}`;
-  let code = '';
-
-  if (!isWebPlatform()) {
-    try {
-      const cached = await AsyncStorage.getItem(storageKey);
-      if (cached && cached.length > 20) {
-        validateModuleVersionHeader(cached, providerId, version, moduleName);
-        code = cached;
-      }
-    } catch {
-      code = '';
-      await AsyncStorage.removeItem(storageKey).catch(() => {});
-    }
-  }
-
-  if (!code) {
-    const base = getBaseFromManifestUrl(manifestUrl);
-    const modUrl = `${base}/dist/${encodeURIComponent(providerId)}/${moduleName}.js?v=${encodeURIComponent(version)}`;
-    const res = await modflixFetch(modUrl, {
-      headers: { Accept: 'application/javascript, text/plain, */*' },
-    });
-    if (!res.ok) throw new Error(`Plugin module ${providerId}/${moduleName}.js HTTP ${res.status}`);
-    code = await res.text();
-    validateModuleVersionHeader(code, providerId, version, moduleName);
-    if (!isWebPlatform() && code.length > 20) {
-      await AsyncStorage.setItem(storageKey, code).catch(() => {});
-    }
-  }
-
-  const mod: { exports: Record<string, any> } = { exports: {} };
-  const scopedFetch = (input: RequestInfo | URL, init?: RequestInit) =>
-    modflixFetch(input, init);
-  // eslint-disable-next-line no-new-func
-  const factory = new Function(
-    'module',
-    'exports',
-    'require',
-    'fetch',
-    'globalThis',
-    'self',
-    'window',
-    `"use strict";\n${code}`
-  );
-  factory(mod, mod.exports, () => ({}), scopedFetch, undefined, undefined, undefined);
-  moduleInstanceCache.set(memKey, mod.exports);
-  return mod.exports;
+  return mod;
 }
 
 export async function clearPluginCache(): Promise<void> {
-  moduleInstanceCache.clear();
-  manifestCache = null;
   try {
-    await AsyncStorage.removeItem(MANIFEST_CACHE_KEY);
     const keys = await AsyncStorage.getAllKeys();
-    const drop = keys.filter((k) => k.startsWith(MOD_CACHE_PREFIX) || k.startsWith(KV_PREFIX));
+    const drop = keys.filter(
+      (k) =>
+        k.startsWith(KV_PREFIX) ||
+        k.startsWith('modflix_vega_engine_manifest') ||
+        k.startsWith('modflix_vega_engine_mod')
+    );
     if (drop.length) await AsyncStorage.multiRemove(drop);
   } catch {}
 }
 
 export async function fetchPluginCatalog(
-  manifestUrl: string,
+  _manifestUrl: string,
   entry: PluginManifestEntry
 ): Promise<{ catalog: PluginCatalog[]; genres: PluginCatalog[] }> {
-  const mod = await loadPluginModule(manifestUrl, entry.value, 'catalog', entry.version);
+  const mod = getLocalModule(entry.value, 'catalog');
   return {
     catalog: Array.isArray(mod.catalog) ? mod.catalog : [],
     genres: Array.isArray(mod.genres) ? mod.genres : [],
@@ -331,13 +191,13 @@ export async function fetchPluginCatalog(
 }
 
 export async function fetchPluginPosts(
-  manifestUrl: string,
+  _manifestUrl: string,
   entry: PluginManifestEntry,
   filter: string,
   page = 1,
   signal?: AbortSignal
 ): Promise<PluginPost[]> {
-  const mod = await loadPluginModule(manifestUrl, entry.value, 'posts', entry.version);
+  const mod = getLocalModule(entry.value, 'posts');
   if (typeof mod.getPosts !== 'function') return [];
   const res = await mod.getPosts({
     filter,
@@ -350,13 +210,13 @@ export async function fetchPluginPosts(
 }
 
 export async function searchPluginPosts(
-  manifestUrl: string,
+  _manifestUrl: string,
   entry: PluginManifestEntry,
   searchQuery: string,
   page = 1,
   signal?: AbortSignal
 ): Promise<PluginPost[]> {
-  const mod = await loadPluginModule(manifestUrl, entry.value, 'posts', entry.version);
+  const mod = getLocalModule(entry.value, 'posts');
   if (typeof mod.getSearchPosts !== 'function') return [];
   const res = await mod.getSearchPosts({
     searchQuery,
@@ -369,11 +229,11 @@ export async function searchPluginPosts(
 }
 
 export async function fetchPluginMeta(
-  manifestUrl: string,
+  _manifestUrl: string,
   entry: PluginManifestEntry,
   link: string
 ): Promise<PluginInfo> {
-  const mod = await loadPluginModule(manifestUrl, entry.value, 'meta', entry.version);
+  const mod = getLocalModule(entry.value, 'meta');
   if (typeof mod.getMeta !== 'function') {
     throw new Error(`${entry.display_name} does not implement getMeta`);
   }
@@ -385,11 +245,11 @@ export async function fetchPluginMeta(
 }
 
 export async function fetchPluginEpisodes(
-  manifestUrl: string,
+  _manifestUrl: string,
   entry: PluginManifestEntry,
   episodesLink: string
 ): Promise<PluginEpisodeLink[]> {
-  const mod = await loadPluginModule(manifestUrl, entry.value, 'episodes', entry.version);
+  const mod = getLocalModule(entry.value, 'episodes');
   if (typeof mod.getEpisodes !== 'function') return [];
   const res = await mod.getEpisodes({
     url: episodesLink,
@@ -399,13 +259,13 @@ export async function fetchPluginEpisodes(
 }
 
 export async function fetchPluginStreams(
-  manifestUrl: string,
+  _manifestUrl: string,
   entry: PluginManifestEntry,
   link: string,
   type: 'movie' | 'series',
   signal?: AbortSignal
 ): Promise<PluginStream[]> {
-  const mod = await loadPluginModule(manifestUrl, entry.value, 'stream', entry.version);
+  const mod = getLocalModule(entry.value, 'stream');
   if (typeof mod.getStream !== 'function') return [];
   const raw = await mod.getStream({
     link,

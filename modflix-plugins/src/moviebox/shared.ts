@@ -32,11 +32,49 @@ const TRAP_URL_MARKERS = [
   'update_app',
 ];
 
-let h5BearerCache: { token: string; expiresAt: number } | null = null;
-let h5BearerInflight: Promise<string | null> | null = null;
+const H5_API_HOSTS = [H5_API_BASE, BASE_URL];
+
+let h5BearerCache: { token: string; base: string; expiresAt: number } | null = null;
+let h5BearerInflight: Promise<{ token: string; base: string } | null> | null = null;
 let h5HomeJsonCache: { data: any; expiresAt: number } | null = null;
+let h5HomeInflight: Promise<any | null> | null = null;
+let lastH5Error = '';
 let tvBearerCache: { token: string; expiresAt: number } | null = null;
 let tvBearerInflight: Promise<string | null> | null = null;
+
+export function getLastH5Error(): string {
+  return lastH5Error;
+}
+
+export function slugifyHomeTitle(title: string): string {
+  return String(title || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+function extractTokenFromHeaders(headers: Record<string, string> | undefined): {
+  token: string | null;
+  hasXUser: boolean;
+  hasSetCookie: boolean;
+} {
+  const xUser = getHeaderCI(headers, 'x-user');
+  const sc = getHeaderCI(headers, 'set-cookie');
+  let token: string | null = parseJsonSafe(xUser)?.token || null;
+  if (!token && xUser) {
+    const mUser = String(xUser).match(/"token"\s*:\s*"([^"]+)"/);
+    if (mUser && mUser[1]) token = mUser[1];
+  }
+  if (!token && sc) {
+    const mCookie = String(sc).match(/(?:^|[,;\s])token=([^;,\s]+)/i);
+    if (mCookie && mCookie[1]) token = mCookie[1];
+  }
+  return {
+    token: token && typeof token === 'string' && token.length > 20 ? token : null,
+    hasXUser: Boolean(xUser),
+    hasSetCookie: Boolean(sc),
+  };
+}
 
 function getHeaderCI(headers: Record<string, string> | undefined, target: string): string {
   if (!headers) return '';
@@ -142,48 +180,148 @@ export async function fetchH5Bearer(
   if (!forceNew && h5BearerCache && h5BearerCache.expiresAt > Date.now()) {
     return h5BearerCache.token;
   }
-  if (!forceNew && h5BearerInflight) return h5BearerInflight;
+  if (!forceNew && h5BearerInflight) {
+    const res = await h5BearerInflight;
+    return res?.token || null;
+  }
+
+  const task = (async (): Promise<{ token: string; base: string } | null> => {
+    const notes: string[] = [];
+    for (const apiBase of H5_API_HOSTS) {
+      const origin = apiBase === BASE_URL ? BASE_URL : H5_ORIGIN;
+      try {
+        const res = await providerContext.fetch(`${apiBase}/wefeed-h5api-bff/home`, {
+          method: 'GET',
+          headers: {
+            Accept: 'application/json',
+            'X-Client-Info': JSON.stringify({ timezone: 'Asia/Kolkata' }),
+            'X-Request-Lang': 'en',
+            Referer: `${origin}/`,
+            Origin: origin,
+            'User-Agent': DEFAULT_UA,
+            'X-Client-Token': buildH5ClientToken(),
+          },
+          timeoutMs: 12000,
+          signal,
+        });
+        if (!res.ok) {
+          notes.push(`${apiBase} HTTP ${res.status}`);
+          continue;
+        }
+        const bodyText = await res.text().catch(() => '');
+        const homeJson = parseJsonSafe(bodyText);
+        if (homeJson && homeJson.code === 0 && homeJson.data) {
+          h5HomeJsonCache = { data: homeJson, expiresAt: Date.now() + 3 * 60 * 1000 };
+        }
+        const { token, hasXUser, hasSetCookie } = extractTokenFromHeaders(res.headers);
+        if (token) {
+          lastH5Error = '';
+          h5BearerCache = { token, base: apiBase, expiresAt: Date.now() + 25 * 60 * 1000 };
+          return { token, base: apiBase };
+        }
+        notes.push(`${apiBase} no-token (x-user=${hasXUser}, set-cookie=${hasSetCookie})`);
+      } catch (e: any) {
+        notes.push(`${apiBase} ${e?.message || 'network error'}`);
+      }
+    }
+    lastH5Error = notes.join(' | ') || 'Auth failed';
+    return null;
+  })();
+
+  if (!forceNew) h5BearerInflight = task;
+  try {
+    const result = await task;
+    return result?.token || null;
+  } finally {
+    if (!forceNew) h5BearerInflight = null;
+  }
+}
+
+export async function fetchHomeJsonH5(
+  providerContext: ProviderContext,
+  signal?: AbortSignal
+): Promise<any | null> {
+  if (h5HomeJsonCache && h5HomeJsonCache.expiresAt > Date.now()) {
+    return h5HomeJsonCache.data;
+  }
+  if (h5HomeInflight) return h5HomeInflight;
 
   const task = (async () => {
-    try {
-      const res = await providerContext.fetch(`${H5_API_BASE}/wefeed-h5api-bff/home`, {
-        method: 'GET',
-        headers: {
-          Accept: 'application/json',
-          'X-Client-Info': JSON.stringify({ timezone: 'Asia/Kolkata' }),
-          'X-Request-Lang': 'en',
-          Referer: `${H5_ORIGIN}/`,
-          Origin: H5_ORIGIN,
-          'User-Agent': DEFAULT_UA,
-          'X-Client-Token': buildH5ClientToken(),
-        },
-        timeoutMs: 12000,
-        signal,
-      });
-      if (!res.ok) return null;
-      const bodyText = await res.text().catch(() => '');
-      const homeJson = parseJsonSafe(bodyText);
-      if (homeJson && homeJson.code === 0 && homeJson.data) {
-        h5HomeJsonCache = { data: homeJson, expiresAt: Date.now() + 3 * 60 * 1000 };
+    const notes: string[] = [];
+    for (const apiBase of H5_API_HOSTS) {
+      const origin = apiBase === BASE_URL ? BASE_URL : H5_ORIGIN;
+      try {
+        const res = await providerContext.fetch(`${apiBase}/wefeed-h5api-bff/home`, {
+          method: 'GET',
+          headers: {
+            Accept: 'application/json',
+            'X-Client-Info': JSON.stringify({ timezone: 'Asia/Kolkata' }),
+            'X-Request-Lang': 'en',
+            Referer: `${origin}/`,
+            Origin: origin,
+            'User-Agent': DEFAULT_UA,
+            'X-Client-Token': buildH5ClientToken(),
+          },
+          timeoutMs: 12000,
+          signal,
+        });
+        if (!res.ok) {
+          notes.push(`${apiBase} HTTP ${res.status}`);
+          continue;
+        }
+        const bodyText = await res.text().catch(() => '');
+        const json = parseJsonSafe(bodyText);
+        if (json && json.code === 0 && json.data) {
+          h5HomeJsonCache = { data: json, expiresAt: Date.now() + 3 * 60 * 1000 };
+          const { token } = extractTokenFromHeaders(res.headers);
+          if (token) {
+            lastH5Error = '';
+            h5BearerCache = { token, base: apiBase, expiresAt: Date.now() + 25 * 60 * 1000 };
+          }
+          return json;
+        }
+        notes.push(`${apiBase} bad-json`);
+      } catch (e: any) {
+        notes.push(`${apiBase} ${e?.message || 'network error'}`);
       }
-      const xUser = getHeaderCI(res.headers, 'x-user');
-      let token = parseJsonSafe(xUser)?.token;
-      if (!token) {
-        const sc = getHeaderCI(res.headers, 'set-cookie');
-        const m = String(sc || '').match(/(?:^|[,;\s])token=([^;,\s]+)/);
-        if (m && m[1]) token = m[1];
-      }
-      if (!token || typeof token !== 'string') return null;
-      h5BearerCache = { token, expiresAt: Date.now() + 25 * 60 * 1000 };
-      return token;
-    } catch {
-      return null;
-    } finally {
-      h5BearerInflight = null;
     }
+    if (!lastH5Error) lastH5Error = notes.join(' | ') || 'Home request failed';
+    return null;
   })();
-  if (!forceNew) h5BearerInflight = task;
-  return task;
+
+  h5HomeInflight = task;
+  try {
+    return await task;
+  } finally {
+    h5HomeInflight = null;
+  }
+}
+
+export async function getHomeOperatingSectionsH5(
+  providerContext: ProviderContext,
+  signal?: AbortSignal
+): Promise<Map<string, any[]>> {
+  const sections = new Map<string, any[]>();
+  const json = await fetchHomeJsonH5(providerContext, signal);
+  const ops = Array.isArray(json?.data?.operatingList) ? json.data.operatingList : [];
+  for (const op of ops) {
+    if (!op || op.type !== 'SUBJECTS_MOVIE') continue;
+    const rawList = Array.isArray(op.subjects) ? op.subjects : [];
+    const valid = rawList.filter(
+      (s: any) =>
+        s &&
+        s.subjectId &&
+        s.detailPath &&
+        Number(s.subjectType || 0) <= 2 &&
+        typeof s.title === 'string' &&
+        s.title.trim() &&
+        (s.cover?.url || s.thumbnail)
+    );
+    if (!valid.length) continue;
+    const slug = slugifyHomeTitle(op.title || '');
+    if (slug) sections.set(slug, valid);
+  }
+  return sections;
 }
 
 export async function h5ApiJson(
@@ -195,43 +333,73 @@ export async function h5ApiJson(
     detailPath?: string;
     signal?: AbortSignal;
     timeoutMs?: number;
+    throwOnError?: boolean;
   } = {}
 ): Promise<any> {
   let bearer = await fetchH5Bearer(providerContext, options.signal, false);
-  if (!bearer) return null;
-  const referer = options.detailPath
-    ? `${H5_ORIGIN}/detail/${encodeURIComponent(options.detailPath)}`
-    : `${H5_ORIGIN}/`;
-
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const res = await providerContext.fetch(`${H5_API_BASE}${pathWithQuery}`, {
-      method,
-      headers: {
-        Accept: 'application/json',
-        'Content-Type': 'application/json',
-        'X-Client-Info': JSON.stringify({ timezone: 'Asia/Kolkata' }),
-        'X-Request-Lang': 'en',
-        'x-site-domain': '',
-        Referer: referer,
-        Origin: H5_ORIGIN,
-        'User-Agent': DEFAULT_UA,
-        Authorization: `Bearer ${bearer}`,
-      },
-      body: options.body,
-      timeoutMs: options.timeoutMs || 12000,
-      signal: options.signal,
-    });
-    const text = await res.text();
-    const json = parseJsonSafe(text);
-    if (attempt === 0 && isUnauthorized(res.status, text, json)) {
-      h5BearerCache = null;
-      bearer = await fetchH5Bearer(providerContext, options.signal, true);
-      if (!bearer) return null;
-      continue;
+  if (!bearer) {
+    if (options.throwOnError) {
+      throw new Error(lastH5Error || 'MovieBox guest token unavailable');
     }
-    if (!res.ok) return null;
-    return json;
+    return null;
   }
+
+  const orderedHosts =
+    h5BearerCache?.base && h5BearerCache.base !== H5_API_BASE
+      ? [h5BearerCache.base, ...H5_API_HOSTS.filter((h) => h !== h5BearerCache?.base)]
+      : H5_API_HOSTS;
+
+  const errs: string[] = [];
+  for (const apiBase of orderedHosts) {
+    const origin = apiBase === BASE_URL ? BASE_URL : H5_ORIGIN;
+    const referer = options.detailPath
+      ? `${origin}/detail/${encodeURIComponent(options.detailPath)}`
+      : `${origin}/`;
+
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const res = await providerContext.fetch(`${apiBase}${pathWithQuery}`, {
+          method,
+          headers: {
+            Accept: 'application/json',
+            'Content-Type': 'application/json',
+            'X-Client-Info': JSON.stringify({ timezone: 'Asia/Kolkata' }),
+            'X-Request-Lang': 'en',
+            Referer: referer,
+            Origin: origin,
+            'User-Agent': DEFAULT_UA,
+            Authorization: `Bearer ${bearer}`,
+          },
+          body: options.body,
+          timeoutMs: options.timeoutMs || 12000,
+          signal: options.signal,
+        });
+        const text = await res.text();
+        const json = parseJsonSafe(text);
+        if (attempt === 0 && (isUnauthorized(res.status, text, json) || /invalid token/i.test(text))) {
+          h5BearerCache = null;
+          bearer = await fetchH5Bearer(providerContext, options.signal, true);
+          if (!bearer) {
+            errs.push(lastH5Error || 'Token refresh failed');
+            break;
+          }
+          continue;
+        }
+        if (!res.ok) {
+          errs.push(`${apiBase} HTTP ${res.status}${json?.message ? `: ${json.message}` : ''}`);
+          break;
+        }
+        lastH5Error = '';
+        return json;
+      } catch (e: any) {
+        errs.push(`${apiBase} ${e?.message || 'network error'}`);
+        break;
+      }
+    }
+  }
+  const msg = errs.join(' | ') || 'MovieBox API error';
+  lastH5Error = msg;
+  if (options.throwOnError) throw new Error(msg);
   return null;
 }
 
@@ -240,34 +408,7 @@ export async function getHomeSubjectsH5(
   signal?: AbortSignal
 ): Promise<any[]> {
   try {
-    let json =
-      h5HomeJsonCache && h5HomeJsonCache.expiresAt > Date.now()
-        ? h5HomeJsonCache.data
-        : null;
-    if (!json) {
-      await fetchH5Bearer(providerContext, signal, false);
-      json =
-        h5HomeJsonCache && h5HomeJsonCache.expiresAt > Date.now()
-          ? h5HomeJsonCache.data
-          : null;
-    }
-    if (!json) {
-      const res = await providerContext.fetch(`${H5_API_BASE}/wefeed-h5api-bff/home`, {
-        method: 'GET',
-        headers: {
-          Accept: 'application/json',
-          'X-Client-Info': JSON.stringify({ timezone: 'Asia/Kolkata' }),
-          'X-Request-Lang': 'en',
-          Referer: `${H5_ORIGIN}/`,
-          Origin: H5_ORIGIN,
-          'User-Agent': DEFAULT_UA,
-          'X-Client-Token': buildH5ClientToken(),
-        },
-        timeoutMs: 12000,
-        signal,
-      });
-      if (res.ok) json = parseJsonSafe(await res.text());
-    }
+    const json = await fetchHomeJsonH5(providerContext, signal);
     if (!json || json.code !== 0) return [];
 
     const out: any[] = [];
@@ -281,6 +422,7 @@ export async function getHomeSubjectsH5(
       if (
         node.subjectId &&
         node.detailPath &&
+        Number(node.subjectType || 0) <= 2 &&
         typeof node.title === 'string' &&
         node.title.trim() &&
         (node.cover?.url || node.thumbnail)
@@ -306,7 +448,13 @@ export async function getHomeSubjectsH5(
 export async function searchSubjectsH5(
   keyword: string,
   providerContext: ProviderContext,
-  options: { page?: number; perPage?: number; subjectType?: number; signal?: AbortSignal } = {}
+  options: {
+    page?: number;
+    perPage?: number;
+    subjectType?: number;
+    signal?: AbortSignal;
+    throwOnError?: boolean;
+  } = {}
 ): Promise<any[]> {
   const clean = String(keyword || '').trim();
   if (!clean) return [];
@@ -320,11 +468,18 @@ export async function searchSubjectsH5(
       }),
       signal: options.signal,
       timeoutMs: 12000,
+      throwOnError: options.throwOnError,
     });
-    if (json?.code !== 0) return [];
+    if (json?.code !== 0) {
+      if (options.throwOnError && json?.message) {
+        throw new Error(String(json.message));
+      }
+      return [];
+    }
     const items = json?.data?.items || json?.data?.list || [];
     return Array.isArray(items) ? items : [];
-  } catch {
+  } catch (e) {
+    if (options.throwOnError) throw e;
     return [];
   }
 }

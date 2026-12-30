@@ -1,12 +1,17 @@
 import type { Catalog } from '../types';
 
 export const catalog: Catalog[] = [
-  { title: 'Trending on MovieBox', filter: 'home:trending', hero: true },
-  { title: 'Popular Movies', filter: 'search:2025:1' },
-  { title: 'Popular Series', filter: 'search:2025:2' },
-  { title: 'Hindi Dubbed', filter: 'search:hindi:0' },
-  { title: 'Bollywood Hits', filter: 'search:bollywood:1' },
-  { title: 'Anime & Animation', filter: 'search:anime:0' },
+  { title: 'Trending Now', filter: 'home:trending-now', hero: true },
+  { title: 'Cinema', filter: 'home:cinema' },
+  { title: 'Bollywood', filter: 'home:bollywood' },
+  { title: 'South Indian', filter: 'home:south-indian' },
+  { title: 'Hollywood', filter: 'home:hollywood' },
+  { title: 'Free Now', filter: 'home:free-now' },
+  { title: 'Indian Drama', filter: 'home:indian-drama' },
+  { title: 'Top Anime', filter: 'home:top-anime' },
+  { title: 'Original K-Dramas', filter: 'home:original-k-dramas' },
+  { title: 'Original C-Dramas', filter: 'home:original-c-dramas' },
+  { title: 'Original Western TV', filter: 'home:original-western-tv' },
 ];
 
 export const genres: Catalog[] = [

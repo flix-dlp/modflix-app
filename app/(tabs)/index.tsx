@@ -58,10 +58,9 @@ function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promi
 }
 
 /**
- * Pure Vega Plugin Engine Home Screen:
- * - Loads catalog rails, hero spotlight, and genres directly from enabled Vega plugins.
- * - Zero TMDB, zero Stremio/Cinemeta add-on engine.
- * - Instant 1-tap source switcher lets mobile users browse Castle, AniFam, HiStream, Net77 & MovieBox.
+ * Built-in Local Engine Home Screen (AnyFilm-style):
+ * - Loads catalog rails, hero spotlight, and genres directly from Server 1 & Server 2.
+ * - Zero remote plugin manifest, zero TMDB dependency.
  */
 export default function HomeScreen() {
   const router = useRouter();
@@ -140,7 +139,7 @@ export default function HomeScreen() {
           setActiveEntry(null);
           setRows([]);
           setGenres([]);
-          setError('No Vega plugins are enabled. Enable one in Settings.');
+          setError('No servers are enabled. Enable Server 1 or Server 2 in Settings.');
           return;
         }
 
@@ -159,7 +158,7 @@ export default function HomeScreen() {
         if (seq !== reqSeqRef.current) return;
         setGenres(pluginGenres);
 
-        const slice = catalog.slice(0, 7);
+        const slice = catalog.slice(0, 12);
         if (!slice.length) {
           setRows([]);
           setError(`${chosen.display_name} did not expose any catalogs.`);
@@ -207,7 +206,7 @@ export default function HomeScreen() {
         }
       } catch (e: any) {
         if (seq === reqSeqRef.current) {
-          setError(e?.message || 'Failed to load Vega plugins');
+          setError(e?.message || 'Failed to load servers');
         }
       } finally {
         if (seq === reqSeqRef.current) {
@@ -404,7 +403,7 @@ export default function HomeScreen() {
               ]}
             >
               <Text style={[styles.errorTitle, { color: theme.text }]}>
-                Couldn&apos;t load {activeEntry?.display_name || 'Vega plugins'}
+                Couldn&apos;t load {activeEntry?.display_name || 'servers'}
               </Text>
               <Text style={[styles.errorText, { color: theme.textMuted }]}>{error}</Text>
               <View style={{ flexDirection: 'row', gap: 9, marginTop: 8 }}>
@@ -426,7 +425,7 @@ export default function HomeScreen() {
                   ]}
                   onPress={() => router.push('/settings')}
                 >
-                  <Text style={[styles.retryText, { color: theme.text }]}>Vega Plugins</Text>
+                  <Text style={[styles.retryText, { color: theme.text }]}>Servers</Text>
                 </Pressable>
               </View>
             </View>

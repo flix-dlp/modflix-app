@@ -89,7 +89,7 @@ export function TelegramPopup() {
             Join ModFlix on Telegram
           </Text>
           <Text style={[styles.body, { color: theme.textMuted }]}>
-            Get latest updates, new Vega plugins, bug fixes, and support on{' '}
+            Get latest updates, server fixes, new features, and support on{' '}
             <Text style={{ color: '#229ED9', fontWeight: '700' }}>@modflixOfficial</Text>.
           </Text>
 

@@ -86,9 +86,9 @@ const SETTINGS_SEARCH_INDEX: SearchIndexEntry[] = [
   },
   {
     page: 'plugins',
-    title: 'Vega Plugins',
-    description: 'Enable/disable MovieBox & Castle VIP & pick Home source',
-    keywords: 'plugin plugins vega source stream moviebox castle sync',
+    title: 'Servers',
+    description: 'Enable/disable Server 1 & Server 2 and pick Home default',
+    keywords: 'server servers source stream moviebox castle sync',
   },
   {
     page: 'playback',
@@ -105,14 +105,14 @@ const SETTINGS_SEARCH_INDEX: SearchIndexEntry[] = [
   {
     page: 'advanced',
     title: 'Advanced',
-    description: 'Plugin source mode, remote manifest URL & cache',
-    keywords: 'proxy url manifest local dev bundled remote cache ip port network',
+    description: 'Local cache & web proxy options',
+    keywords: 'proxy url cache ip port network',
   },
   {
     page: 'about',
     title: 'About ModFlix',
-    description: 'Version info, Vega engine stack & player status',
-    keywords: 'version about vega exoplayer media3 expo info',
+    description: 'Version info, built-in local engine & player status',
+    keywords: 'version about local engine exoplayer media3 expo info',
   },
 ];
 
@@ -199,16 +199,14 @@ export default function SettingsScreen() {
 
   const sourceModeLabel =
     SOURCE_MODES.find((m) => m.id === pluginSource)?.label || 'Built-in';
-  const showProxyPill =
-    (isWebPlatform() || pluginSource === 'local') &&
-    (page === 'root' || page === 'advanced');
+  const showProxyPill = isWebPlatform() && (page === 'root' || page === 'advanced');
 
-  const appVersion = Constants.expoConfig?.version || '1.0.3';
+  const appVersion = Constants.expoConfig?.version || '1.0.5';
   const handleToggleProvider = useCallback(
     (entry: PluginManifestEntry) => {
       const currentlyEnabled = !disabledProviderIds.includes(entry.value);
       if (currentlyEnabled && activePluginsCount <= 1) {
-        setStatus({ text: 'At least 1 plugin must stay enabled', isError: true });
+        setStatus({ text: 'At least 1 server must stay enabled', isError: true });
         return;
       }
       toggleProvider(entry.value);
@@ -267,9 +265,9 @@ export default function SettingsScreen() {
         const list = await loadManifest(getEffectiveManifestUrl(), force);
         setEntries(list);
         setManifestEntries(list);
-        if (force) setStatus({ text: `Synced ${list.length} Vega plugins` });
+        if (force) setStatus({ text: `Refreshed ${list.length} built-in servers` });
       } catch (e: any) {
-        setStatus({ text: e?.message || 'Could not load Vega manifest', isError: true });
+        setStatus({ text: e?.message || 'Could not load servers', isError: true });
       } finally {
         setLoading(false);
       }
@@ -297,7 +295,7 @@ export default function SettingsScreen() {
     root: 'Settings',
     appearance: 'Appearance',
     layout: 'Layout',
-    plugins: 'Vega Plugins',
+    plugins: 'Servers',
     playback: 'Playback',
     storage: 'Storage & Data',
     advanced: 'Advanced',
@@ -500,7 +498,7 @@ export default function SettingsScreen() {
                 }}
               >
                 {[
-                  { label: 'Plugins', val: `${activePluginsCount}/${entries.length || 2}`, tint: '#6EE7B7' },
+                  { label: 'Servers', val: `${activePluginsCount}/${entries.length || 2}`, tint: '#6EE7B7' },
                   { label: 'Saved', val: String(watchlistCount), tint: '#7DD3FC' },
                   { label: 'Watched', val: String(watchedCount), tint: '#FCD34D' },
                 ].map((stat) => (
@@ -627,9 +625,9 @@ export default function SettingsScreen() {
                   >
                     <NavRow
                       target="plugins"
-                      title="Vega Plugins"
-                      description="Catalogs, search, details & streams"
-                      value={`${activePluginsCount}/${entries.length || 0}`}
+                      title="Servers"
+                      description="Server 1 (MovieBox) & Server 2 (Castle)"
+                      value={`${activePluginsCount}/${entries.length || 2}`}
                     />
                     <DividerInset />
                     <NavRow
@@ -659,21 +657,21 @@ export default function SettingsScreen() {
                     <NavRow
                       target="advanced"
                       title="Advanced"
-                      description="Plugin source mode, manifest & cache"
-                      value={sourceModeLabel}
+                      description="Clear local cache & network options"
+                      value="Local"
                     />
                     <DividerInset />
                     <NavRow
                       target="about"
                       title="About"
-                      description={`ModFlix v${appVersion} · MovieBox & Castle`}
+                      description={`ModFlix v${appVersion} · Server 1 & Server 2`}
                     />
                   </View>
                 </>
               )}
 
               <Text style={[styles.footerNote, { color: theme.textSubtle }]}>
-                ModFlix  •  Pure Vega Plugin Engine
+                ModFlix  •  Built-in Local Engine
               </Text>
             </>
           ) : null}
@@ -932,7 +930,7 @@ export default function SettingsScreen() {
                   <Text style={[styles.summaryNum, { color: theme.text }]}>
                     {entries.length}
                   </Text>
-                  <Text style={[styles.summaryLbl, { color: theme.textMuted }]}>Installed</Text>
+                  <Text style={[styles.summaryLbl, { color: theme.textMuted }]}>Built-in</Text>
                 </View>
                 <Pressable
                   style={[styles.summarySyncBtn, { backgroundColor: theme.accent }]}
@@ -948,7 +946,7 @@ export default function SettingsScreen() {
                     <>
                       <RefreshCw size={14} color={theme.accentFg} />
                       <Text style={[styles.summarySyncText, { color: theme.accentFg }]}>
-                        Sync
+                        Refresh
                       </Text>
                     </>
                   )}
@@ -956,7 +954,7 @@ export default function SettingsScreen() {
               </View>
 
               <Text style={[styles.sectionHeader, { color: theme.textMuted }]}>
-                VEGA SOURCES ({sourceModeLabel.toUpperCase()})
+                BUILT-IN SERVERS
               </Text>
               <View
                 style={[
@@ -967,7 +965,7 @@ export default function SettingsScreen() {
                 {entries.length === 0 ? (
                   <View style={{ padding: 20, alignItems: 'center' }}>
                     <Text style={[styles.rowSub, { color: theme.textMuted }]}>
-                      {loading ? 'Loading Vega plugins…' : 'No plugins found. Tap Sync.'}
+                      {loading ? 'Loading servers…' : 'No servers found. Tap Refresh.'}
                     </Text>
                   </View>
                 ) : (
@@ -1030,7 +1028,7 @@ export default function SettingsScreen() {
                                 onPress={() => {
                                   setActiveProviderId(entry.value);
                                   setStatus({
-                                    text: `Home plugin set to ${entry.display_name}`,
+                                    text: `Default Home server set to ${entry.display_name}`,
                                   });
                                 }}
                                 style={[
@@ -1079,12 +1077,12 @@ export default function SettingsScreen() {
                 ]}
                 onPress={async () => {
                   await clearPluginCache();
-                  setStatus({ text: 'Vega plugin cache cleared' });
+                  setStatus({ text: 'Local server cache cleared' });
                 }}
               >
                 <Trash2 size={14} color={theme.textSecondary} />
                 <Text style={[styles.secondaryBtnText, { color: theme.textSecondary }]}>
-                  Clear Plugin Cache
+                  Clear Server Cache
                 </Text>
               </Pressable>
             </View>
@@ -1369,86 +1367,23 @@ export default function SettingsScreen() {
           {page === 'advanced' ? (
             <View style={styles.subPageBody}>
               <Text style={[styles.sectionHeader, { color: theme.textMuted }]}>
-                VEGA PLUGIN SOURCE
+                LOCAL ENGINE
               </Text>
               <View
                 style={[
                   styles.groupBox,
-                  { backgroundColor: theme.bgElevated, borderColor: theme.cardBorder },
+                  { backgroundColor: theme.bgElevated, borderColor: theme.cardBorder, padding: 14 },
                 ]}
               >
-                {SOURCE_MODES.map((opt, idx) => {
-                  const active = pluginSource === opt.id;
-                  return (
-                    <View key={opt.id}>
-                      {idx > 0 ? <DividerInset /> : null}
-                      <Pressable
-                        style={styles.navRow}
-                        onPress={() => setPluginSource(opt.id)}
-                      >
-                        <View
-                          style={[
-                            styles.miniIconTile,
-                            { backgroundColor: active ? theme.accentSoft : theme.card },
-                          ]}
-                        >
-                          <Wrench
-                            size={15}
-                            color={active ? theme.accentBright : theme.textMuted}
-                          />
-                        </View>
-                        <View style={{ flex: 1 }}>
-                          <Text style={[styles.rowTitle, { color: theme.text }]}>
-                            {opt.label}
-                          </Text>
-                          <Text style={[styles.rowSub, { color: theme.textMuted }]}>
-                            {opt.desc}
-                          </Text>
-                        </View>
-                        {active ? <Check size={18} color={theme.accentBright} /> : null}
-                      </Pressable>
-                    </View>
-                  );
-                })}
+                <Text style={[styles.rowTitle, { color: theme.text }]}>
+                  Built-in Direct Mode
+                </Text>
+                <Text style={[styles.rowSub, { color: theme.textMuted, marginTop: 4 }]}>
+                  Server 1 (MovieBox) and Server 2 (Castle VIP) run directly inside the app with no external plugins or remote manifest.
+                </Text>
               </View>
 
-              {pluginSource === 'remote' ? (
-                <>
-                  <Text style={[styles.sectionHeader, { color: theme.textMuted }]}>
-                    REMOTE VEGA MANIFEST
-                  </Text>
-                  <View
-                    style={[
-                      styles.groupBox,
-                      { backgroundColor: theme.bgElevated, borderColor: theme.cardBorder },
-                    ]}
-                  >
-                    <View style={styles.advInputBlock}>
-                      <Text style={[styles.inputLabel, { color: theme.textMuted }]}>
-                        Manifest URL (manifest.json)
-                      </Text>
-                      <TextInput
-                        style={[
-                          styles.input,
-                          {
-                            backgroundColor: theme.card,
-                            borderColor: theme.cardBorder,
-                            color: theme.text,
-                          },
-                        ]}
-                        value={manifestUrl}
-                        onChangeText={setManifestUrl}
-                        autoCapitalize="none"
-                        autoCorrect={false}
-                        placeholder="https://.../manifest.json"
-                        placeholderTextColor={theme.textSubtle}
-                      />
-                    </View>
-                  </View>
-                </>
-              ) : null}
-
-              {isWebPlatform() || pluginSource === 'local' ? (
+              {isWebPlatform() ? (
                 <>
                   <Text style={[styles.sectionHeader, { color: theme.textMuted }]}>
                     LOCAL DEV PROXY (WEB TESTING)
@@ -1484,7 +1419,7 @@ export default function SettingsScreen() {
               ) : null}
 
               <View style={styles.advBtnsRow}>
-                {isWebPlatform() || pluginSource === 'local' ? (
+                {isWebPlatform() ? (
                   <Pressable
                     style={[
                       styles.secondaryBtn,
@@ -1515,7 +1450,7 @@ export default function SettingsScreen() {
                   ]}
                   onPress={async () => {
                     await clearPluginCache();
-                    setStatus({ text: 'Vega plugin cache cleared' });
+                    setStatus({ text: 'Local cache cleared' });
                   }}
                 >
                   <Trash2 size={14} color={theme.textSecondary} />
@@ -1553,19 +1488,19 @@ export default function SettingsScreen() {
               >
                 <View style={styles.listRow}>
                   <Text style={[styles.rowTitle, { color: theme.text, flex: 1 }]}>
-                    Plugin Engine
+                    Engine
                   </Text>
                   <Text style={[styles.navValue, { color: theme.textMuted }]}>
-                    Vega Only
+                    Built-in Local
                   </Text>
                 </View>
                 <DividerPlain />
                 <View style={styles.listRow}>
                   <Text style={[styles.rowTitle, { color: theme.text, flex: 1 }]}>
-                    Plugin Source
+                    Servers
                   </Text>
                   <Text style={[styles.navValue, { color: theme.textMuted }]}>
-                    {sourceModeLabel}
+                    Server 1 & Server 2
                   </Text>
                 </View>
                 <DividerPlain />
@@ -1580,7 +1515,7 @@ export default function SettingsScreen() {
                 <DividerPlain />
                 <View style={styles.listRow}>
                   <Text style={[styles.rowTitle, { color: theme.text, flex: 1 }]}>
-                    Active Plugins
+                    Active Servers
                   </Text>
                   <Text style={[styles.navValue, { color: theme.textMuted }]}>
                     {activePluginsCount} enabled

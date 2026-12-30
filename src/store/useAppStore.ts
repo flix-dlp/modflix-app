@@ -3,10 +3,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import type { DownloadItem, ThreadCount } from '@/downloads/downloadManager';
 import { DEFAULT_LOCAL_PROXY, setDevProxyBase } from '@/plugins/http';
-import {
-  BUNDLED_MANIFEST_URL,
-  getLocalPluginsManifestUrl,
-} from '@/plugins/vegaEngine';
+import { BUNDLED_MANIFEST_URL } from '@/plugins/vegaEngine';
 import type {
   PluginEpisodeLink,
   PluginManifestEntry,
@@ -130,10 +127,6 @@ export const useAppStore = create<AppState>()(
       getEffectiveManifestUrl: () => {
         const s = get();
         setDevProxyBase(s.devProxyUrl);
-        if (s.pluginSource === 'local') return getLocalPluginsManifestUrl();
-        if (s.pluginSource === 'remote') {
-          return s.manifestUrl.trim() || BUNDLED_MANIFEST_URL;
-        }
         return BUNDLED_MANIFEST_URL;
       },
 
@@ -265,42 +258,21 @@ export const useAppStore = create<AppState>()(
             if (v && !k.startsWith('addon:')) validWatched[k] = true;
           }
         }
-        const rawManifestUrl =
-          typeof persisted.manifestUrl === 'string' && persisted.manifestUrl.trim()
-            ? persisted.manifestUrl.trim()
-            : currentState.manifestUrl;
-        const needs2PluginMigration = !persisted.only2PluginsMigrated;
-        const isDeadLegacyManifest = /flix-dlp\/(?:modflix-vega|vega-providers)/i.test(rawManifestUrl);
-        const migratedManifestUrl =
-          needs2PluginMigration || isDeadLegacyManifest
-            ? BUNDLED_MANIFEST_URL
-            : rawManifestUrl;
-        const source: PluginSourceMode = needs2PluginMigration
-          ? 'bundled'
-          : persisted.pluginSource === 'local' ||
-              persisted.pluginSource === 'remote' ||
-              persisted.pluginSource === 'bundled'
-            ? persisted.pluginSource
-            : 'bundled';
+        const source: PluginSourceMode = 'bundled';
+        const migratedManifestUrl = BUNDLED_MANIFEST_URL;
         const rawActiveId =
           typeof persisted.activeProviderId === 'string' && persisted.activeProviderId.trim()
             ? persisted.activeProviderId.trim()
             : 'moviebox';
-        const activeProviderId =
-          source === 'bundled' && !ALLOWED_BUNDLED_IDS.has(rawActiveId)
-            ? 'moviebox'
-            : rawActiveId;
+        const activeProviderId = !ALLOWED_BUNDLED_IDS.has(rawActiveId)
+          ? 'moviebox'
+          : rawActiveId;
         const rawDisabled = Array.isArray(persisted.disabledProviderIds)
           ? persisted.disabledProviderIds.filter((x: any) => typeof x === 'string')
           : [];
-        const safeDisabled =
-          source === 'bundled'
-            ? rawDisabled.filter((id: string) => ALLOWED_BUNDLED_IDS.has(id))
-            : rawDisabled;
+        const safeDisabled = rawDisabled.filter((id: string) => ALLOWED_BUNDLED_IDS.has(id));
         const disabledProviderIds =
-          source === 'bundled' && safeDisabled.length >= ALLOWED_BUNDLED_IDS.size
-            ? []
-            : safeDisabled;
+          safeDisabled.length >= ALLOWED_BUNDLED_IDS.size ? [] : safeDisabled;
 
         return {
           ...currentState,

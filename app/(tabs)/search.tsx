@@ -46,9 +46,9 @@ interface SearchResultItem {
 }
 
 /**
- * Pure Vega Plugin Engine Search & Discover Screen:
- * - Discover browses catalogs & genres from any enabled Vega plugin.
- * - Search queries ALL enabled Vega plugins simultaneously and streams results live.
+ * Built-in Local Engine Search & Discover Screen:
+ * - Discover browses catalogs & genres from Server 1 or Server 2.
+ * - Search queries enabled servers simultaneously and surfaces real errors if any server fails.
  */
 export default function SearchScreen() {
   const router = useRouter();
@@ -94,7 +94,7 @@ export default function SearchScreen() {
   const [results, setResults] = useState<SearchResultItem[]>([]);
   const [searching, setSearching] = useState(false);
   const [searchStatuses, setSearchStatuses] = useState<
-    { id: string; name: string; state: 'searching' | 'done' | 'error'; count: number }[]
+    { id: string; name: string; state: 'searching' | 'done' | 'error'; count: number; error?: string }[]
   >([]);
   const searchAbortRef = useRef<AbortController | null>(null);
 
@@ -122,7 +122,7 @@ export default function SearchScreen() {
       } catch (e: any) {
         if (!cancelled) {
           setEnabledPlugins([]);
-          setDiscoverError(e?.message || 'Could not load Vega plugins');
+          setDiscoverError(e?.message || 'Could not load servers');
         }
       }
     })();
@@ -253,6 +253,7 @@ export default function SearchScreen() {
         name: string;
         state: 'searching' | 'done' | 'error';
         count: number;
+        error?: string;
       }[] = [...initialStatuses];
 
       await Promise.allSettled(
@@ -272,9 +273,14 @@ export default function SearchScreen() {
               state: 'done',
               count: posts.length,
             };
-          } catch {
+          } catch (e: any) {
             if (ctrl.signal.aborted) return;
-            liveStatuses[idx] = { ...liveStatuses[idx], state: 'error', count: 0 };
+            liveStatuses[idx] = {
+              ...liveStatuses[idx],
+              state: 'error',
+              count: 0,
+              error: e?.message || 'Request failed',
+            };
           }
           setResults([...collected]);
           setSearchStatuses([...liveStatuses]);
@@ -334,7 +340,7 @@ export default function SearchScreen() {
   const sheetData = useMemo(() => {
     if (activeSheet === 'plugin') {
       return {
-        title: 'Select Vega Plugin',
+        title: 'Select Server',
         selected: discoverEntry?.value || '',
         options: enabledPlugins.map((p) => ({
           key: p.value,
@@ -438,7 +444,7 @@ export default function SearchScreen() {
                 onSubmitEditing={() => {
                   if (query.trim().length >= 2) addRecentSearch(query.trim());
                 }}
-                placeholder="Search across all Vega plugins…"
+                placeholder="Search movies, series & anime…"
                 placeholderTextColor={theme.textSubtle}
                 autoCapitalize="none"
                 autoCorrect={false}
@@ -501,7 +507,7 @@ export default function SearchScreen() {
                 <View style={styles.discoverHeaderRow}>
                   <Text style={[styles.discoverTitle, { color: theme.text }]}>Discover</Text>
                   <Text style={[styles.discoverCount, { color: theme.textMuted }]}>
-                    {discoverEntry?.display_name || 'Vega'}
+                    {discoverEntry?.display_name || 'Server'}
                     {discoverItems.length ? ` · ${discoverItems.length}` : ''}
                   </Text>
                 </View>
@@ -519,7 +525,7 @@ export default function SearchScreen() {
                     onPress={() => setActiveSheet('plugin')}
                   >
                     <Text style={[styles.dropdownLabel, { color: theme.text }]}>
-                      {discoverEntry?.display_name || 'Plugin'}
+                      {discoverEntry?.display_name || 'Server'}
                     </Text>
                     <ChevronDown size={14} color={theme.textMuted} />
                   </Pressable>
@@ -639,7 +645,7 @@ export default function SearchScreen() {
                       { color: searchScope === 'all' ? theme.accentFg : theme.textMuted },
                     ]}
                   >
-                    All Plugins
+                    All Servers
                   </Text>
                 </Pressable>
                 {enabledPlugins.map((p) => {
@@ -711,7 +717,11 @@ export default function SearchScreen() {
                         ]}
                       >
                         {st.name}
-                        {st.state === 'done' ? ` · ${st.count}` : ''}
+                        {st.state === 'done'
+                          ? ` · ${st.count}`
+                          : st.state === 'error'
+                            ? ' · Error'
+                            : ''}
                       </Text>
                     </View>
                   ))}
@@ -723,7 +733,7 @@ export default function SearchScreen() {
                   <View style={styles.searchingRow}>
                     <ActivityIndicator size="small" color={theme.accent} />
                     <Text style={[styles.searchingText, { color: theme.textMuted }]}>
-                      Searching Vega plugins…
+                      Searching servers…
                     </Text>
                   </View>
                   <SearchSkeleton count={numColumns * 2} />
@@ -743,9 +753,14 @@ export default function SearchScreen() {
                     No matches for &ldquo;{query.trim()}&rdquo;
                   </Text>
                   <Text style={[styles.emptyDesc, { color: theme.textMuted }]}>
-                    {searchScope === 'all'
-                      ? 'Try another spelling or a shorter keyword.'
-                      : `Not found in ${enabledPlugins.find((p) => p.value === searchScope)?.display_name || 'this plugin'}. Try searching both plugins.`}
+                    {searchStatuses.some((s) => s.state === 'error' && s.error)
+                      ? searchStatuses
+                          .filter((s) => s.state === 'error' && s.error)
+                          .map((s) => `${s.name}: ${s.error}`)
+                          .join('\n')
+                      : searchScope === 'all'
+                        ? 'Try another spelling or a shorter keyword.'
+                        : `Not found on ${enabledPlugins.find((p) => p.value === searchScope)?.display_name || 'this server'}. Try searching both servers.`}
                   </Text>
                   {searchScope !== 'all' ? (
                     <Pressable
@@ -753,7 +768,7 @@ export default function SearchScreen() {
                       onPress={() => setSearchScope('all')}
                     >
                       <Text style={[styles.allBtnText, { color: '#0D0D0D' }]}>
-                        Search All Plugins
+                        Search All Servers
                       </Text>
                     </Pressable>
                   ) : null}

@@ -18,6 +18,7 @@ import * as ScreenOrientation from 'expo-screen-orientation';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { Captions, Copy, ExternalLink, FastForward, Play, Server, X } from 'lucide-react-native';
 import { PlayerControls, type SkipSegment } from '@/components/player/PlayerControls';
+import { formatTrackDisplay } from '@/components/player/trackLabels';
 import { VideoPlayer } from '@/components/player/VideoPlayer';
 import type {
   PlayerMediaInfo,
@@ -270,7 +271,7 @@ export default function PlayerScreen() {
         const manifest = await loadManifest(mUrl);
         const ownerProvider = payload.metaProvider || payload.provider;
         const found = manifest.find((p) => p.value === ownerProvider);
-        if (!found) throw new Error('Vega plugin not found');
+        if (!found) throw new Error('Built-in server not found');
         const list = await fetchPluginStreams(mUrl, found, targetEp.link, 'series');
         if (!list.length) {
           setErrorMsg(`No playable streams found for ${targetEp.title}`);
@@ -549,7 +550,7 @@ export default function PlayerScreen() {
         onSelectAudioTrack={(id) => {
           playerRef.current?.setAudioTrack(id);
           const picked = tracks.find((t) => t.type === 'audio' && t.id === id);
-          showToast(`Audio: ${picked?.title || picked?.lang || `#${id + 1}`}`);
+          showToast(`Audio: ${picked ? formatTrackDisplay(picked, id - 1) : `#${id}`}`);
           setTimeout(refreshTracksAndInfo, 300);
         }}
         onSelectSubtitleTrack={(id) => {

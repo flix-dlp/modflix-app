@@ -13,18 +13,18 @@ import * as castle_stream from '../../modflix-plugins/src/castle/stream';
 
 export const BUNDLED_MANIFEST_ENTRIES: PluginManifestEntry[] = [
   {
-    "display_name": "MovieBox",
+    "display_name": "Server 1",
     "value": "moviebox",
     "version": "1.0.0",
     "type": "global",
-    "description": "4K / 1080p MP4 & Hindi dubs · Native catalog & episodes"
+    "description": "MovieBox · 4K / 1080p MP4 & Hindi dubs"
   },
   {
-    "display_name": "Castle VIP",
+    "display_name": "Server 2",
     "value": "castle",
     "version": "1.0.0",
     "type": "global",
-    "description": "Multi-host HLS failover · Hindi, English & Marvel/Disney titles"
+    "description": "Castle VIP · Multi-host HLS, Hindi & Marvel/Disney"
   }
 ];
 
