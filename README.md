@@ -10,6 +10,7 @@
 
 <p align="center">
   <a href="https://github.com/flix-dlp/modflix-app/releases/latest/download/app-release.apk"><img src="https://img.shields.io/badge/Download_APK-v1.0.3-E50914.svg?style=for-the-badge&logo=android&logoColor=white" alt="Download ModFlix APK" /></a>
+  <a href="https://flix-dlp.github.io/modflix-app/"><img src="https://img.shields.io/badge/Official_Website-ModFlix-1E88E5.svg?style=for-the-badge&logo=googlechrome&logoColor=white" alt="ModFlix Website" /></a>
   <a href="https://t.me/modflixOfficial"><img src="https://img.shields.io/badge/Telegram-@modflixOfficial-26A5E4.svg?style=for-the-badge&logo=telegram&logoColor=white" alt="Join ModFlix Telegram" /></a>
   <img src="https://img.shields.io/badge/Plugins-2_Native_Built--In-7C3AED.svg?style=for-the-badge&logo=android&logoColor=white" alt="2 Native Plugins" />
 </p>
