@@ -9,13 +9,13 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/flix-dlp/modflix-app/releases/latest/download/app-release.apk"><img src="https://img.shields.io/badge/Download_APK-v1.0.2-E50914.svg?style=for-the-badge&logo=android&logoColor=white" alt="Download ModFlix APK" /></a>
+  <a href="https://github.com/flix-dlp/modflix-app/releases/latest/download/app-release.apk"><img src="https://img.shields.io/badge/Download_APK-v1.0.3-E50914.svg?style=for-the-badge&logo=android&logoColor=white" alt="Download ModFlix APK" /></a>
   <a href="https://t.me/modflixOfficial"><img src="https://img.shields.io/badge/Telegram-@modflixOfficial-26A5E4.svg?style=for-the-badge&logo=telegram&logoColor=white" alt="Join ModFlix Telegram" /></a>
-  <a href="https://github.com/flix-dlp/vega-providers"><img src="https://img.shields.io/badge/Plugins-Vega_10_Providers-7C3AED.svg?style=for-the-badge&logo=github&logoColor=white" alt="Vega Providers" /></a>
+  <img src="https://img.shields.io/badge/Plugins-2_Native_Built--In-7C3AED.svg?style=for-the-badge&logo=android&logoColor=white" alt="2 Native Plugins" />
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-v1.0.2-E50914.svg?style=for-the-badge&logo=android&logoColor=white" alt="Version v1.0.2" />
+  <img src="https://img.shields.io/badge/Version-v1.0.3-E50914.svg?style=for-the-badge&logo=android&logoColor=white" alt="Version v1.0.3" />
   <img src="https://img.shields.io/badge/Expo-57-000020.svg?style=for-the-badge&logo=expo&logoColor=white" alt="Expo 57" />
   <img src="https://img.shields.io/badge/React_Native-0.86-61DAFB.svg?style=for-the-badge&logo=react&logoColor=black" alt="React Native 0.86" />
   <img src="https://img.shields.io/badge/TypeScript-5.9-3178C6.svg?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript 5.9" />
@@ -24,7 +24,7 @@
 
 ---
 
-**ModFlix** is a zero-VPS, ad-free mobile and web streaming app for watching **movies, web series, and anime** in HD/4K — with **offline downloads**, **external subtitle sync**, and **native external video player support**. Powered by **Expo**, **React Native**, **TypeScript**, **`expo-video` (ExoPlayer)**, and a sandboxed **Vega-format plugin engine** (`src/plugins/vegaEngine.ts`) connected to **10 live providers**.
+**ModFlix** is a zero-VPS, ad-free mobile and web streaming app for watching **movies, web series, and anime** in HD/4K — with **offline downloads**, **external subtitle sync**, and **native external video player support**. Powered by **Expo**, **React Native**, **TypeScript**, **`expo-video` (ExoPlayer)**, and **2 built-in native Vega plugins** (`MovieBox` & `Castle VIP`) using each provider's own catalog & details API — **no TMDB required**.
 
 > [!WARNING]
 > **Official Sources & Security Notice:**
@@ -34,23 +34,15 @@
 
 ## 🌟 Key Features
 
-### 🎬 Multi-Source Vega Plugin Ecosystem
-* **10 Vega Providers Out of the Box**: Fetches live plugin modules directly from [`flix-dlp/vega-providers`](https://github.com/flix-dlp/vega-providers) (`manifest.json`) with local bundle fallback and zero VPS required.
+### 🎬 2 Built-In Native Vega Plugins (Zero TMDB)
+* **Native Provider Catalog & Details**: Works directly out of the box inside the APK (`bundled://modflix-plugins`) using each provider's own catalog, search, details, and episodes — zero external server or TMDB dependency.
 * **Strict Single-Provider Filtering**: Selecting a provider keeps Streams and Downloads locked strictly to that provider — no unwanted mixing from other sources.
-* **Sandboxed Execution**: Runs provider modules inside `vegaEngine.ts` with version-header cache busting (`@vega-provider` / `@vega-version`), `kvStore`, and scoped `fetch`.
+* **Sandboxed Execution**: Runs plugin modules inside `vegaEngine.ts` with `kvStore` and scoped `fetch`.
 
-| Provider | ID | Version | Highlights |
-| :--- | :--- | :--- | :--- |
-| **Castle VIP Streams** | `castle` | `2.2.0` | India & Global · Multi-audio (Hindi, English, Tamil, Telugu) |
-| **NetMirror (Net77)** | `net77` | `2.1.1` | Multi-OTT HLS · Rejects unverified/promo clips |
-| **Bingr Multi-Source** | `bingr` | `2.1.0` | Global aggregated streams · Multi-audio & subtitles |
-| **MovieBox Streams** | `moviebox` | `2.2.4` | Full-length MP4/DASH playback & downloads |
-| **AniFam Anime** | `anifam` | `2.1.0` | Anime Sub/Dub HLS streams |
-| **RiveStream Multi** | `rivestream` | `2.1.0` | Multi-server HLS & MP4 with external subtitles |
-| **Streamrip Direct** | `streamrip` | `2.1.0` | Direct R2 & Drive MKV/MP4 playback & downloads |
-| **Vidbox Multi-Source** | `vidbox` | `2.1.0` | India & Global multi-audio HLS & direct links |
-| **HiStream Direct & Hindi** | `histream` | `2.1.1` | Hindi/Dual-Audio MKV/MP4 via Pixeldrain direct API + subtitles |
-| **111477 Direct (.mkv)** | `111477` | `1.0.10` | Direct 4K/1080p/720p MKV & MP4 streams |
+| Provider | ID | Highlights |
+| :--- | :--- | :--- |
+| **MovieBox** | `moviebox` | Native `h5-api` + encrypted `play/v2` + TV BFF fallback & Hindi dubs (up to 4K MP4) |
+| **Castle VIP** | `castle` | Multi-host HLS failover, AES-128 decrypt, Hindi/English & Marvel/Disney titles |
 
 ### ⚡ Advanced Video Player & External Player Support
 * **Android Playback (`expo-video` / ExoPlayer)**: Smooth hardware-accelerated playback with **Picture-in-Picture (PiP)** and background playback support.
@@ -97,24 +89,24 @@
 
 ## 🚀 Setup & Installation
 
-### Android APK (`v1.0.2` · `arm64-v8a`)
+### Android APK (`v1.0.3` · `arm64-v8a`)
 1. Download directly: **[app-release.apk](https://github.com/flix-dlp/modflix-app/releases/latest/download/app-release.apk)** — or visit **[GitHub Releases](https://github.com/flix-dlp/modflix-app/releases/latest)** / **[@modflixOfficial](https://t.me/modflixOfficial)**.
 2. Enable *"Install from unknown sources"* in your Android settings if prompted.
 3. Install, open **ModFlix**, and start streaming.
 
 | Field | Value |
 | :--- | :--- |
-| **Version** | `1.0.2` (`versionCode: 3`) |
+| **Version** | `1.0.3` (`versionCode: 4`) |
 | **Package ID** | `com.flixdlp.modflix` |
 | **Architecture** | `arm64-v8a` (Android 7.0+ / API 24–36) |
-| **Signature** | Verified · APK Signature Scheme v2 (`CN=Android Debug` — in-place upgrade over `v1.0.0` / `v1.0.1`) |
+| **Signature** | Verified · APK Signature Scheme v2 (`CN=Android Debug` — in-place upgrade over `v1.0.0`–`v1.0.2`) |
 
-**What's New in `v1.0.2`:**
-- Fixed solid black overlays over Home, Continue Watching, Top 10, Hero, Details backdrop & Episode thumbnails (`ScrimGradient` Android SVG alpha fix)
-- Fixed VideoPlayer landscape strip bug (top/bottom scrims now smoothly transparent + compact heights)
-- Fixed Home loading white pull-to-refresh circle over skeleton
-- Redesigned Details page: taller cinematic hero, inline metadata row, full-width Play pill + 4-button glass utility dock, pill Season selector & upgraded cards
-- Provider fixes synced: HiStream Pixeldrain direct MKV + Net77 promo/ad clip rejection (`v2.1.1`)
+**What's New in `v1.0.3`:**
+- Streamlined to **2 built-in native plugins** (`MovieBox` & `Castle VIP`) — zero TMDB for catalog, details, or episodes
+- Upgraded **Streams & 1DM Download** sheet with instant `Stream` | `1DM Download` segmented toggle + `BEST` / `HINDI` / `SUB` / `SKIP` tags
+- Upgraded **In-Player Sources** sheet and redesigned **Settings** hub (live stats bar, color-coded icon tiles, dynamic version, min-1-plugin guard)
+- Progressive **Home** row loading (no blank timeout wipes) + 1-tap `Search All Plugins` button on empty single-plugin searches
+- Removed bottom `Details` table from the Details page
 
 ### Run on Localhost Web (Zero VPS)
 ```bash

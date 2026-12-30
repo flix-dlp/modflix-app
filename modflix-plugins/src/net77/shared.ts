@@ -26,6 +26,7 @@ const NEWTV_DEAD_TTL = 5 * 60 * 1000;
 let activeVerifyBase = VERIFY_BASES[0];
 let activeApiBase = DEFAULT_API_BASE;
 let newTvDeadUntil = 0;
+let verifyDeadUntil = 0;
 
 function uuid(): string {
   return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
@@ -108,6 +109,10 @@ export async function getNet77Cookie(ctx: ProviderContext, force = false): Promi
     }
   }
 
+  if (!force && Date.now() < verifyDeadUntil) {
+    return '';
+  }
+
   const formBody = `g-recaptcha-response=${encodeURIComponent(uuid())}`;
   for (const start of VERIFY_BASES) {
     let cur = `${start}/verify.php`;
@@ -124,7 +129,7 @@ export async function getNet77Cookie(ctx: ProviderContext, force = false): Promi
           },
           body: formBody,
           redirect: 'manual',
-          timeoutMs: 4500,
+          timeoutMs: 3000,
         });
         const sc = res.headers['set-cookie'] || res.headers['Set-Cookie'] || '';
         const m = String(sc).match(/t_hash_t=([^;]+)/);
@@ -154,6 +159,7 @@ export async function getNet77Cookie(ctx: ProviderContext, force = false): Promi
       }
     }
   }
+  verifyDeadUntil = Date.now() + 3 * 60 * 1000;
   return '';
 }
 
@@ -233,13 +239,14 @@ export async function net77MobileGetJson(
     const hdrs = await net77MobileHeaders(ctx, forceCookie);
     return ctx.fetch(`${activeVerifyBase}${prefix}${subPath}`, {
       headers: hdrs,
-      timeoutMs: 8500,
+      timeoutMs: 5000,
       signal,
     });
   };
   try {
+    if (Date.now() < verifyDeadUntil) return null;
     let res = await doFetch(false);
-    if (!res.ok) res = await doFetch(true);
+    if (!res.ok && Date.now() >= verifyDeadUntil) res = await doFetch(true);
     if (!res.ok) return null;
     const text = await res.text();
     const parsed = parseLooseJson(text);

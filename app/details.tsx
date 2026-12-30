@@ -1760,41 +1760,6 @@ export default function DetailsScreen() {
               </View>
             ) : null}
 
-            {/* Structured Plugin Metadata Table */}
-            <View style={styles.detailsTableSection}>
-              <Text style={[styles.blockHeading, { color: theme.text, paddingHorizontal: 0 }]}>
-                Details
-              </Text>
-              <View
-                style={[
-                  styles.detailsCard,
-                  { backgroundColor: theme.bgElevated, borderColor: theme.cardBorder },
-                ]}
-              >
-                {detailRows.map((row, idx) => (
-                  <View key={row.label}>
-                    {idx > 0 ? (
-                      <View style={[styles.detailDivider, { backgroundColor: theme.cardBorder }]} />
-                    ) : null}
-                    <View style={styles.detailRow}>
-                      <Text style={[styles.detailLabel, { color: theme.textMuted }]}>
-                        {row.label}
-                      </Text>
-                      <Text
-                        selectable
-                        style={[
-                          styles.detailValue,
-                          { color: theme.text },
-                          row.mono && styles.detailMono,
-                        ]}
-                      >
-                        {row.value}
-                      </Text>
-                    </View>
-                  </View>
-                ))}
-              </View>
-            </View>
           </View>
         </ScrollView>
       )}
@@ -2018,6 +1983,56 @@ export default function DetailsScreen() {
                   <X size={16} color="#FFF" />
                 </Pressable>
               </View>
+            </View>
+
+            {/* Instant Segmented Mode Switcher: Stream | 1DM Download */}
+            <View
+              style={[
+                styles.sheetModeSwitch,
+                { backgroundColor: theme.card, borderColor: theme.cardBorder },
+              ]}
+            >
+              <Pressable
+                style={[
+                  styles.sheetModeTab,
+                  !downloadMode && { backgroundColor: '#FFFFFF' },
+                ]}
+                onPress={() => setDownloadMode(false)}
+              >
+                <Play
+                  size={13}
+                  color={!downloadMode ? '#0D0D0D' : theme.textMuted}
+                  fill={!downloadMode ? '#0D0D0D' : 'transparent'}
+                />
+                <Text
+                  style={[
+                    styles.sheetModeTabText,
+                    { color: !downloadMode ? '#0D0D0D' : theme.textMuted },
+                  ]}
+                >
+                  Stream
+                </Text>
+              </Pressable>
+              <Pressable
+                style={[
+                  styles.sheetModeTab,
+                  downloadMode && { backgroundColor: theme.emerald },
+                ]}
+                onPress={() => setDownloadMode(true)}
+              >
+                <Download
+                  size={13}
+                  color={downloadMode ? '#051B11' : theme.textMuted}
+                />
+                <Text
+                  style={[
+                    styles.sheetModeTabText,
+                    { color: downloadMode ? '#051B11' : theme.textMuted },
+                  ]}
+                >
+                  1DM Download
+                </Text>
+              </Pressable>
             </View>
 
             {/* Tappable Per-Plugin Status & Filter Strip */}
@@ -2248,8 +2263,16 @@ export default function DetailsScreen() {
                     style={({ pressed }) => [
                       styles.streamRow,
                       {
-                        backgroundColor: isBest ? 'rgba(255,255,255,0.06)' : theme.card,
-                        borderColor: isBest ? theme.accentBorder : theme.cardBorder,
+                        backgroundColor: isBest
+                          ? downloadMode
+                            ? 'rgba(34,211,124,0.07)'
+                            : 'rgba(255,255,255,0.065)'
+                          : 'rgba(255,255,255,0.03)',
+                        borderColor: isBest
+                          ? downloadMode
+                            ? 'rgba(34,211,124,0.38)'
+                            : 'rgba(255,255,255,0.22)'
+                          : 'rgba(255,255,255,0.08)',
                       },
                       pressed && { opacity: 0.84, transform: [{ scale: 0.99 }] },
                     ]}
@@ -2267,7 +2290,7 @@ export default function DetailsScreen() {
                       </Text>
                     </View>
 
-                    <View style={{ flex: 1, gap: 4 }}>
+                    <View style={{ flex: 1, gap: 5 }}>
                       <Text style={[styles.streamName, { color: theme.text }]} numberOfLines={2}>
                         {s.server}
                       </Text>
@@ -2281,6 +2304,11 @@ export default function DetailsScreen() {
                           <View style={[styles.sMetaChip, { backgroundColor: theme.goldSoft }]}>
                             <Sparkles size={9.5} color={theme.gold} />
                             <Text style={[styles.sMetaText, { color: theme.gold }]}>BEST</Text>
+                          </View>
+                        ) : null}
+                        {/hindi|hin\b/i.test(`${s.server} ${(s.tags || []).join(' ')}`) ? (
+                          <View style={[styles.sMetaChip, { backgroundColor: 'rgba(251,146,60,0.16)' }]}>
+                            <Text style={[styles.sMetaText, { color: '#FDBA74' }]}>HINDI</Text>
                           </View>
                         ) : null}
                         {s.subtitles.length > 0 ? (
@@ -2300,7 +2328,7 @@ export default function DetailsScreen() {
                         {s.isPreview ? (
                           <View style={[styles.sMetaChip, { backgroundColor: theme.amberSoft }]}>
                             <Text style={[styles.sMetaText, { color: theme.amber }]}>
-                              20M PREVIEW
+                              PREVIEW
                             </Text>
                           </View>
                         ) : null}
@@ -2308,36 +2336,47 @@ export default function DetailsScreen() {
                     </View>
 
                     <View style={styles.streamRowBtns}>
-                      <Pressable
-                        hitSlop={6}
+                      {!downloadMode ? (
+                        <Pressable
+                          hitSlop={6}
+                          style={[
+                            styles.dlIconPill,
+                            {
+                              backgroundColor: isDownloadSupported(s)
+                                ? theme.emeraldSoft
+                                : 'rgba(255,255,255,0.08)',
+                              borderColor: isDownloadSupported(s)
+                                ? 'rgba(52,211,153,0.34)'
+                                : theme.cardBorder,
+                            },
+                          ]}
+                          onPress={(e) => {
+                            e.stopPropagation?.();
+                            handleDownloadStream(s);
+                          }}
+                          accessibilityLabel={isHlsStream(s) ? '1DM HLS Download' : '1DM Download'}
+                        >
+                          {downloads.some((d) => d.url === s.link && d.status === 'completed') ? (
+                            <Check size={14} color={theme.emerald} strokeWidth={2.8} />
+                          ) : (
+                            <Download
+                              size={14}
+                              color={isDownloadSupported(s) ? theme.emerald : theme.textSecondary}
+                            />
+                          )}
+                        </Pressable>
+                      ) : null}
+                      <View
                         style={[
-                          styles.dlIconPill,
-                          {
-                            backgroundColor: isDownloadSupported(s)
-                              ? theme.emeraldSoft
-                              : 'rgba(255,255,255,0.08)',
-                            borderColor: isDownloadSupported(s)
-                              ? 'rgba(52,211,153,0.34)'
-                              : theme.cardBorder,
-                          },
+                          styles.playPill,
+                          { backgroundColor: downloadMode ? theme.emerald : '#FFFFFF' },
                         ]}
-                        onPress={(e) => {
-                          e.stopPropagation?.();
-                          handleDownloadStream(s);
-                        }}
-                        accessibilityLabel={isHlsStream(s) ? '1DM HLS Download' : '1DM Download'}
                       >
-                        {downloads.some((d) => d.url === s.link && d.status === 'completed') ? (
-                          <Check size={14} color={theme.emerald} strokeWidth={2.8} />
+                        {downloadMode ? (
+                          <Download size={14} color="#051B11" />
                         ) : (
-                          <Download
-                            size={14}
-                            color={isDownloadSupported(s) ? theme.emerald : theme.textSecondary}
-                          />
+                          <Play size={14} color="#000" fill="#000" style={{ marginLeft: 1.5 }} />
                         )}
-                      </Pressable>
-                      <View style={[styles.playPill, { backgroundColor: '#FFFFFF' }]}>
-                        <Play size={14} color="#000" fill="#000" style={{ marginLeft: 1.5 }} />
                       </View>
                     </View>
                   </Pressable>
@@ -2755,18 +2794,40 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
   },
   toastText: { color: '#FFF', fontSize: 12.5, fontWeight: '700' },
-  modalBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.76)', justifyContent: 'flex-end', alignItems: 'center' },
+  modalBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.8)', justifyContent: 'flex-end', alignItems: 'center' },
   modalSheet: {
     width: '100%',
-    maxWidth: 620,
-    maxHeight: '85%',
-    borderTopLeftRadius: radius.xxl,
-    borderTopRightRadius: radius.xxl,
+    maxWidth: 640,
+    maxHeight: '88%',
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
     borderWidth: 1,
     paddingHorizontal: 18,
     paddingTop: 10,
   },
-  grabHandle: { width: 36, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.22)', alignSelf: 'center', marginBottom: 14 },
+  grabHandle: { width: 40, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.24)', alignSelf: 'center', marginBottom: 14 },
+  sheetModeSwitch: {
+    flexDirection: 'row',
+    borderRadius: 14,
+    borderWidth: 1,
+    padding: 3,
+    marginBottom: 12,
+    gap: 4,
+  },
+  sheetModeTab: {
+    flex: 1,
+    height: 36,
+    borderRadius: 11,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  sheetModeTabText: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    letterSpacing: -0.1,
+  },
   streamHeroHeader: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -2884,8 +2945,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   retryStreamText: { fontSize: 13, fontWeight: '700' },
-  streamRow: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderRadius: radius.lg, padding: 11 },
-  qualityCol: { width: 64, paddingVertical: 9, paddingHorizontal: 5, borderRadius: radius.md, borderWidth: 1, alignItems: 'center', justifyContent: 'center', gap: 2 },
+  streamRow: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderRadius: 16, padding: 12 },
+  qualityCol: { width: 66, paddingVertical: 10, paddingHorizontal: 5, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center', gap: 2, flexShrink: 0 },
   qualityText: { fontSize: 11, fontWeight: '800' },
   formatText: { fontSize: 9, fontWeight: '700', opacity: 0.85 },
   streamName: { fontSize: 13.5, fontWeight: '700', lineHeight: 18 },

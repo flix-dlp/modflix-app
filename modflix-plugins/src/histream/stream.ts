@@ -2,8 +2,52 @@ import type { ProviderContext, Stream } from '../types';
 import { normalizeQualityLabel, parseJsonSafe, qualitySortValue } from '../lib/http';
 import { DEFAULT_UA, hiStreamJson } from './shared';
 
-const PREFERRED = ['fsl2', 'fsl', 'server1', 'gdirect'];
-const BLOCKED = new Set(['ten', 'pixel']);
+const PREFERRED = ['fsl2', 'fsl', 'server1', 'gdirect', 'pixel'];
+const BLOCKED = new Set(['ten']);
+
+function normalizeDirectUrl(rawUrl: string): string {
+  const s = String(rawUrl || '').trim();
+  const pd = s.match(/^(https?:\/\/(?:www\.)?pixeldrain\.(?:dev|com|net))\/u\/([a-zA-Z0-9_-]+)/i);
+  if (pd) return `${pd[1]}/api/file/${pd[2]}`;
+  return s;
+}
+
+async function probeDirectUrl(
+  url: string,
+  ctx: ProviderContext,
+  signal?: AbortSignal
+): Promise<{ ok: boolean; ext: 'mkv' | 'mp4' }> {
+  const fallbackExt: 'mkv' | 'mp4' = /\.mkv(?:$|[?#])/i.test(url) ? 'mkv' : 'mp4';
+  try {
+    const res = await ctx.fetch(url, {
+      method: 'GET',
+      headers: {
+        'User-Agent': DEFAULT_UA,
+        'Accept-Encoding': 'identity',
+        Range: 'bytes=0-63',
+      },
+      timeoutMs: 6000,
+      signal,
+    });
+    if (!res || (res.status !== 200 && res.status !== 206)) {
+      return { ok: false, ext: fallbackExt };
+    }
+    const ct = String(res.headers['content-type'] || res.headers['Content-Type'] || '').toLowerCase();
+    if (
+      ct.includes('text/html') ||
+      ct.includes('application/json') ||
+      ct.includes('text/plain') ||
+      ct.includes('application/xml')
+    ) {
+      return { ok: false, ext: fallbackExt };
+    }
+    const ext: 'mkv' | 'mp4' =
+      ct.includes('matroska') || /\.mkv(?:$|[?#])/i.test(url) ? 'mkv' : 'mp4';
+    return { ok: true, ext };
+  } catch {
+    return { ok: false, ext: fallbackExt };
+  }
+}
 
 async function resolveHosts(hosts: any[], label: string, ctx: ProviderContext, signal?: AbortSignal): Promise<Stream[]> {
   const ordered = hosts
@@ -25,21 +69,26 @@ async function resolveHosts(hosts: any[], label: string, ctx: ProviderContext, s
         return (ai === -1 ? 99 : ai) - (bi === -1 ? 99 : bi);
       });
 
-    for (const opt of sortedOpts.slice(0, 3)) {
+    for (const opt of sortedOpts.slice(0, 5)) {
       const optKey = opt.ks || opt.k;
       const go = await hiStreamJson(`/sapi/go?k=${encodeURIComponent(String(optKey))}&m=u`, ctx, signal);
-      const mediaUrl = String(go?.url || go?.link || '').trim();
-      if (!/^https?:\/\//i.test(mediaUrl)) continue;
-      const ext = /\.mkv(?:$|[?#])/i.test(mediaUrl) ? 'mkv' : 'mp4';
-      const quality = normalizeQualityLabel(label || mediaUrl);
+      const rawUrl = String(go?.url || go?.link || '').trim();
+      if (!/^https?:\/\//i.test(rawUrl)) continue;
+      const mediaUrl = normalizeDirectUrl(rawUrl);
+      const probed = await probeDirectUrl(mediaUrl, ctx, signal);
+      if (!probed.ok) continue;
+      const isPixel = /pixeldrain\./i.test(mediaUrl);
+      const hostLabel = isPixel ? 'Pixeldrain' : String(opt.id || host.id || 'Direct');
+      const quality = normalizeQualityLabel(label || dl?.file || mediaUrl);
       out.push({
-        server: `HiStream ${opt.id || host.id || 'Direct'} [${quality}]`,
+        server: `HiStream ${hostLabel} [${quality}]`,
         link: mediaUrl,
-        type: ext,
+        type: probed.ext,
         quality,
-        tags: [quality, ext.toUpperCase()],
+        tags: [quality, probed.ext.toUpperCase()],
         headers: { 'User-Agent': DEFAULT_UA },
       });
+      if (out.length >= 2) break;
     }
     if (out.length >= 4) break;
   }

@@ -72,8 +72,9 @@ async function fetchTrack(
           ? [{ title: 'Intro', from: Number(src.skip.intro[0]), to: Number(src.skip.intro[1]) }]
           : undefined;
 
+      const cleanServer = /^anifam\b/i.test(serverName) ? serverName : `AniFam ${serverName}`;
       out.push({
-        server: `AniFam ${serverName} [${label}]`,
+        server: `${cleanServer} [${label}]`,
         link: url,
         type: isMp4 ? 'mp4' : 'm3u8',
         quality,

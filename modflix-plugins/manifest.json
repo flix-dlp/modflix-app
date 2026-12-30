@@ -1,37 +1,16 @@
 [
   {
-    "display_name": "Castle VIP",
-    "value": "castle",
-    "version": "1.0.0",
-    "type": "global",
-    "description": "Vega Castle plugin (AnyFilm multi-host failover, okhttp/4.9.0 headers, signed-URL protection & per-resolution links)"
-  },
-  {
-    "display_name": "AniFam Anime",
-    "value": "anifam",
-    "version": "1.0.0",
-    "type": "anime",
-    "description": "Vega AniFam plugin (Sub & Dub HLS + Skip Intro)"
-  },
-  {
-    "display_name": "HiStream Direct",
-    "value": "histream",
-    "version": "1.0.0",
-    "type": "india",
-    "description": "Vega HiStream plugin (Direct R2 MKV/MP4 + Hindi/Dual-Audio)"
-  },
-  {
-    "display_name": "NetMirror (Net77)",
-    "value": "net77",
-    "version": "1.0.0",
-    "type": "global",
-    "description": "Vega Net77 plugin (Netflix, Prime Video & Hotstar HLS)"
-  },
-  {
     "display_name": "MovieBox",
     "value": "moviebox",
     "version": "1.0.0",
     "type": "global",
-    "description": "Vega MovieBox plugin (h5-api + encrypted play/v2 + TV BFF fallback & Hindi dubs)"
+    "description": "4K / 1080p MP4 & Hindi dubs · Native catalog & episodes"
+  },
+  {
+    "display_name": "Castle VIP",
+    "value": "castle",
+    "version": "1.0.0",
+    "type": "global",
+    "description": "Multi-host HLS failover · Hindi, English & Marvel/Disney titles"
   }
 ]

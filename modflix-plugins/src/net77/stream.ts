@@ -209,8 +209,9 @@ export async function getStream({
       signal
     );
     const status = String(json?.status || '').toLowerCase();
+    const usertoken = String(json?.usertoken || '').toLowerCase();
     const videoUrl = String(json?.video_link || '').trim();
-    if (!videoUrl || (status && status !== 'ok' && status !== 'otp')) return [];
+    if (!videoUrl || status !== 'ok' || usertoken === 'none') return [];
 
     const ntHdrs = await net77Headers(ott, providerContext, false);
     const referer =

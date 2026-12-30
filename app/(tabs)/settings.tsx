@@ -13,6 +13,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Constants from 'expo-constants';
 import {
   ArrowLeft,
   Bookmark,
@@ -86,8 +87,8 @@ const SETTINGS_SEARCH_INDEX: SearchIndexEntry[] = [
   {
     page: 'plugins',
     title: 'Vega Plugins',
-    description: 'Enable/disable Vega plugins & pick Home source',
-    keywords: 'plugin plugins vega source stream castle net77 bingr moviebox anifam rivestream streamrip vidbox histream 111477 sync',
+    description: 'Enable/disable MovieBox & Castle VIP & pick Home source',
+    keywords: 'plugin plugins vega source stream moviebox castle sync',
   },
   {
     page: 'playback',
@@ -122,8 +123,8 @@ const HWDEC_OPTIONS = [
 ];
 
 const SOURCE_MODES: { id: PluginSourceMode; label: string; desc: string }[] = [
-  { id: 'remote', label: 'Remote URL', desc: 'GitHub / Custom Vega manifest.json (Default: 10 plugins)' },
-  { id: 'bundled', label: 'Built-in', desc: 'Offline fallback (5 built-in plugins)' },
+  { id: 'bundled', label: 'Built-in', desc: 'MovieBox & Castle VIP built into the app' },
+  { id: 'remote', label: 'Remote URL', desc: 'Optional custom Vega manifest.json URL' },
   { id: 'local', label: 'Local Dev', desc: 'Load bundles from dev-proxy.js' },
 ];
 
@@ -202,9 +203,14 @@ export default function SettingsScreen() {
     (isWebPlatform() || pluginSource === 'local') &&
     (page === 'root' || page === 'advanced');
 
+  const appVersion = Constants.expoConfig?.version || '1.0.3';
   const handleToggleProvider = useCallback(
     (entry: PluginManifestEntry) => {
       const currentlyEnabled = !disabledProviderIds.includes(entry.value);
+      if (currentlyEnabled && activePluginsCount <= 1) {
+        setStatus({ text: 'At least 1 plugin must stay enabled', isError: true });
+        return;
+      }
       toggleProvider(entry.value);
       if (currentlyEnabled && entry.value === activeProviderId) {
         const next = entries.find(
@@ -213,7 +219,7 @@ export default function SettingsScreen() {
         if (next) setActiveProviderId(next.value);
       }
     },
-    [disabledProviderIds, toggleProvider, activeProviderId, entries, setActiveProviderId]
+    [disabledProviderIds, toggleProvider, activeProviderId, activePluginsCount, entries, setActiveProviderId]
   );
 
   useEffect(() => {
@@ -298,15 +304,25 @@ export default function SettingsScreen() {
     about: 'About',
   };
 
+  const getNavTileColors = (id: Exclude<SettingsPageId, 'root'>): { bg: string; fg: string } => {
+    if (id === 'appearance') return { bg: 'rgba(139,92,246,0.18)', fg: '#C4B5FD' };
+    if (id === 'layout') return { bg: 'rgba(56,189,248,0.18)', fg: '#7DD3FC' };
+    if (id === 'plugins') return { bg: 'rgba(34,211,124,0.18)', fg: '#6EE7B7' };
+    if (id === 'playback') return { bg: 'rgba(251,191,36,0.18)', fg: '#FCD34D' };
+    if (id === 'storage') return { bg: 'rgba(244,63,94,0.18)', fg: '#FDA4AF' };
+    if (id === 'advanced') return { bg: 'rgba(148,163,184,0.18)', fg: '#CBD5E1' };
+    return { bg: 'rgba(99,102,241,0.18)', fg: '#A5B4FC' };
+  };
+
   const renderNavIcon = (id: Exclude<SettingsPageId, 'root'>) => {
-    const color = theme.accentBright;
-    if (id === 'appearance') return <Palette size={17} color={color} />;
-    if (id === 'layout') return <LayoutTemplate size={17} color={color} />;
-    if (id === 'plugins') return <Play size={16} color={color} />;
-    if (id === 'playback') return <Cpu size={16} color={color} />;
-    if (id === 'storage') return <HardDrive size={17} color={color} />;
-    if (id === 'advanced') return <Wrench size={17} color={color} />;
-    return <Info size={17} color={color} />;
+    const { fg } = getNavTileColors(id);
+    if (id === 'appearance') return <Palette size={17} color={fg} />;
+    if (id === 'layout') return <LayoutTemplate size={17} color={fg} />;
+    if (id === 'plugins') return <Play size={16} color={fg} />;
+    if (id === 'playback') return <Cpu size={16} color={fg} />;
+    if (id === 'storage') return <HardDrive size={17} color={fg} />;
+    if (id === 'advanced') return <Wrench size={17} color={fg} />;
+    return <Info size={17} color={fg} />;
   };
 
   const NavRow = ({
@@ -321,34 +337,37 @@ export default function SettingsScreen() {
     description: string;
     value?: string;
     badgeColor?: string;
-  }) => (
-    <Pressable
-      style={({ pressed }) => [styles.navRow, pressed && { opacity: 0.72 }]}
-      onPress={() => {
-        setStatus(null);
-        setPage(target);
-      }}
-    >
-      <View style={[styles.navIconTile, { backgroundColor: theme.accentSoft }]}>
-        {renderNavIcon(target)}
-      </View>
-      <View style={{ flex: 1, gap: 2 }}>
-        <Text style={[styles.rowTitle, { color: theme.text }]}>{title}</Text>
-        <Text style={[styles.rowSub, { color: theme.textMuted }]} numberOfLines={1}>
-          {description}
-        </Text>
-      </View>
-      {value ? (
-        <Text
-          style={[styles.navValue, { color: badgeColor || theme.textMuted }]}
-          numberOfLines={1}
-        >
-          {value}
-        </Text>
-      ) : null}
-      <ChevronRight size={17} color={theme.textSubtle} />
-    </Pressable>
-  );
+  }) => {
+    const tile = getNavTileColors(target);
+    return (
+      <Pressable
+        style={({ pressed }) => [styles.navRow, pressed && { opacity: 0.72 }]}
+        onPress={() => {
+          setStatus(null);
+          setPage(target);
+        }}
+      >
+        <View style={[styles.navIconTile, { backgroundColor: tile.bg }]}>
+          {renderNavIcon(target)}
+        </View>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={[styles.rowTitle, { color: theme.text }]}>{title}</Text>
+          <Text style={[styles.rowSub, { color: theme.textMuted }]} numberOfLines={1}>
+            {description}
+          </Text>
+        </View>
+        {value ? (
+          <Text
+            style={[styles.navValue, { color: badgeColor || theme.textMuted }]}
+            numberOfLines={1}
+          >
+            {value}
+          </Text>
+        ) : null}
+        <ChevronRight size={17} color={theme.textSubtle} />
+      </Pressable>
+    );
+  };
 
   const DividerInset = () => (
     <View style={[styles.dividerInset, { backgroundColor: theme.cardBorder }]} />
@@ -473,6 +492,41 @@ export default function SettingsScreen() {
           {/* ==================== ROOT HUB ==================== */}
           {page === 'root' ? (
             <>
+              <View
+                style={{
+                  flexDirection: 'row',
+                  gap: 8,
+                  marginBottom: 14,
+                }}
+              >
+                {[
+                  { label: 'Plugins', val: `${activePluginsCount}/${entries.length || 2}`, tint: '#6EE7B7' },
+                  { label: 'Saved', val: String(watchlistCount), tint: '#7DD3FC' },
+                  { label: 'Watched', val: String(watchedCount), tint: '#FCD34D' },
+                ].map((stat) => (
+                  <View
+                    key={stat.label}
+                    style={{
+                      flex: 1,
+                      backgroundColor: 'rgba(255,255,255,0.035)',
+                      borderWidth: 1,
+                      borderColor: 'rgba(255,255,255,0.09)',
+                      borderRadius: 14,
+                      paddingVertical: 11,
+                      alignItems: 'center',
+                      gap: 2,
+                    }}
+                  >
+                    <Text style={{ color: stat.tint, fontSize: 17, fontWeight: '800' }}>
+                      {stat.val}
+                    </Text>
+                    <Text style={{ color: theme.textMuted, fontSize: 11, fontWeight: '600' }}>
+                      {stat.label}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+
               <View
                 style={[
                   styles.searchBar,
@@ -612,7 +666,7 @@ export default function SettingsScreen() {
                     <NavRow
                       target="about"
                       title="About"
-                      description="ModFlix v1.0.0 · Vega Engine"
+                      description={`ModFlix v${appVersion} · MovieBox & Castle`}
                     />
                   </View>
                 </>
@@ -1487,7 +1541,7 @@ export default function SettingsScreen() {
                 </View>
                 <Text style={[styles.aboutName, { color: theme.text }]}>ModFlix</Text>
                 <Text style={[styles.rowSub, { color: theme.textMuted }]}>
-                  Version 1.0.0  •  Mobile Streaming Client
+                  Version {appVersion}  •  Mobile Streaming Client
                 </Text>
               </View>
 

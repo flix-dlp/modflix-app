@@ -5,7 +5,6 @@ import type { DownloadItem, ThreadCount } from '@/downloads/downloadManager';
 import { DEFAULT_LOCAL_PROXY, setDevProxyBase } from '@/plugins/http';
 import {
   BUNDLED_MANIFEST_URL,
-  DEFAULT_REMOTE_MANIFEST_URL,
   getLocalPluginsManifestUrl,
 } from '@/plugins/vegaEngine';
 import type {
@@ -63,6 +62,8 @@ const DEFAULT_PLAYER_PREFS: PlayerPrefs = {
   autoSkipIntro: false,
 };
 
+const ALLOWED_BUNDLED_IDS = new Set(['moviebox', 'castle']);
+
 interface AppState {
   pluginSource: PluginSourceMode;
   manifestUrl: string;
@@ -79,7 +80,7 @@ interface AppState {
   appearance: AppearancePrefs;
   playerPrefs: PlayerPrefs;
   activeStreamPayload: ActiveStreamPayload | null;
-  vegaProvidersMigrated: boolean;
+  only2PluginsMigrated: boolean;
 
   getEffectiveManifestUrl: () => string;
   setPluginSource: (mode: PluginSourceMode) => void;
@@ -109,10 +110,10 @@ interface AppState {
 export const useAppStore = create<AppState>()(
   persist(
     (set, get) => ({
-      pluginSource: 'remote',
-      manifestUrl: DEFAULT_REMOTE_MANIFEST_URL,
+      pluginSource: 'bundled',
+      manifestUrl: BUNDLED_MANIFEST_URL,
       devProxyUrl: DEFAULT_LOCAL_PROXY,
-      activeProviderId: 'castle',
+      activeProviderId: 'moviebox',
       disabledProviderIds: [],
       manifestEntries: [],
       watchlist: [],
@@ -124,7 +125,7 @@ export const useAppStore = create<AppState>()(
       appearance: DEFAULT_APPEARANCE,
       playerPrefs: DEFAULT_PLAYER_PREFS,
       activeStreamPayload: null,
-      vegaProvidersMigrated: true,
+      only2PluginsMigrated: true,
 
       getEffectiveManifestUrl: () => {
         const s = get();
@@ -268,36 +269,50 @@ export const useAppStore = create<AppState>()(
           typeof persisted.manifestUrl === 'string' && persisted.manifestUrl.trim()
             ? persisted.manifestUrl.trim()
             : currentState.manifestUrl;
-        const isDeadLegacyManifest = /flix-dlp\/modflix-vega/i.test(rawManifestUrl);
-        const migratedManifestUrl = isDeadLegacyManifest
-          ? DEFAULT_REMOTE_MANIFEST_URL
-          : rawManifestUrl;
-        const shouldSwitchToRemote =
-          !persisted.vegaProvidersMigrated || isDeadLegacyManifest;
-        const source: PluginSourceMode = shouldSwitchToRemote
-          ? 'remote'
+        const needs2PluginMigration = !persisted.only2PluginsMigrated;
+        const isDeadLegacyManifest = /flix-dlp\/(?:modflix-vega|vega-providers)/i.test(rawManifestUrl);
+        const migratedManifestUrl =
+          needs2PluginMigration || isDeadLegacyManifest
+            ? BUNDLED_MANIFEST_URL
+            : rawManifestUrl;
+        const source: PluginSourceMode = needs2PluginMigration
+          ? 'bundled'
           : persisted.pluginSource === 'local' ||
               persisted.pluginSource === 'remote' ||
               persisted.pluginSource === 'bundled'
             ? persisted.pluginSource
-            : 'remote';
+            : 'bundled';
+        const rawActiveId =
+          typeof persisted.activeProviderId === 'string' && persisted.activeProviderId.trim()
+            ? persisted.activeProviderId.trim()
+            : 'moviebox';
+        const activeProviderId =
+          source === 'bundled' && !ALLOWED_BUNDLED_IDS.has(rawActiveId)
+            ? 'moviebox'
+            : rawActiveId;
+        const rawDisabled = Array.isArray(persisted.disabledProviderIds)
+          ? persisted.disabledProviderIds.filter((x: any) => typeof x === 'string')
+          : [];
+        const safeDisabled =
+          source === 'bundled'
+            ? rawDisabled.filter((id: string) => ALLOWED_BUNDLED_IDS.has(id))
+            : rawDisabled;
+        const disabledProviderIds =
+          source === 'bundled' && safeDisabled.length >= ALLOWED_BUNDLED_IDS.size
+            ? []
+            : safeDisabled;
 
         return {
           ...currentState,
           pluginSource: source,
           manifestUrl: migratedManifestUrl,
-          vegaProvidersMigrated: true,
+          only2PluginsMigrated: true,
           devProxyUrl:
             typeof persisted.devProxyUrl === 'string' && persisted.devProxyUrl.trim()
               ? persisted.devProxyUrl
               : currentState.devProxyUrl,
-          activeProviderId:
-            typeof persisted.activeProviderId === 'string' && persisted.activeProviderId.trim()
-              ? persisted.activeProviderId
-              : currentState.activeProviderId,
-          disabledProviderIds: Array.isArray(persisted.disabledProviderIds)
-            ? persisted.disabledProviderIds
-            : [],
+          activeProviderId,
+          disabledProviderIds,
           watchlist: validWatchlist,
           continueWatching: validHistory,
           downloads: Array.isArray(persisted.downloads)
@@ -342,7 +357,7 @@ export const useAppStore = create<AppState>()(
         recentSearches: state.recentSearches,
         appearance: state.appearance,
         playerPrefs: state.playerPrefs,
-        vegaProvidersMigrated: state.vegaProvidersMigrated,
+        only2PluginsMigrated: state.only2PluginsMigrated,
       }),
     }
   )

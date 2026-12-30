@@ -101,16 +101,10 @@ async function resolveFromOnePlugin(
   target: StreamResolveTarget,
   signal?: AbortSignal
 ): Promise<PluginStream[]> {
-  // HiStream supports direct IMDb tt* lookup when provided by a Vega plugin
-  let candidateLink = '';
-  if (plugin.value === 'histream' && target.imdbId && /^tt\d+/i.test(target.imdbId)) {
-    candidateLink = target.imdbId;
-  } else {
-    const hits = await searchPluginPosts(manifestUrl, plugin, target.title, 1, signal);
-    const best = pickBestPost(hits, target);
-    if (!best) return [];
-    candidateLink = best.link;
-  }
+  const hits = await searchPluginPosts(manifestUrl, plugin, target.title, 1, signal);
+  const best = pickBestPost(hits, target);
+  if (!best) return [];
+  const candidateLink = best.link;
 
   const meta = await fetchPluginMeta(manifestUrl, plugin, candidateLink);
   if (!meta?.linkList?.length) return [];

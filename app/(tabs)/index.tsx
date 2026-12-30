@@ -166,30 +166,38 @@ export default function HomeScreen() {
           return;
         }
 
-        const settled = await withTimeout(
-          Promise.allSettled(
-            slice.map(async (cat): Promise<CatalogRow> => ({
+        let hasEmitted = false;
+        const rowResults: (CatalogRow | null)[] = new Array(slice.length).fill(null);
+
+        const rowPromises = slice.map(async (cat, idx): Promise<void> => {
+          try {
+            const items = await withTimeout(
+              fetchPluginPosts(mUrl, chosen, cat.filter, 1),
+              18000,
+              `${cat.title} timed out`
+            );
+            if (seq !== reqSeqRef.current || items.length === 0) return;
+            rowResults[idx] = {
               key: `${chosen.value}:${cat.filter}`,
               title: cat.title,
               filter: cat.filter,
               hero: cat.hero,
-              items: await fetchPluginPosts(mUrl, chosen, cat.filter, 1),
-            }))
-          ),
-          12000,
-          `${chosen.display_name} timed out while loading Home rows. Try switching source or retry.`
-        );
+              items,
+            };
+            hasEmitted = true;
+            setRows(rowResults.filter((r): r is CatalogRow => r !== null));
+            setLoading(false);
+          } catch {
+            // Keep other rows rendering smoothly if one catalog row fails or times out
+          }
+        });
+
+        await Promise.allSettled(rowPromises);
         if (seq !== reqSeqRef.current) return;
 
-        const populated = settled
-          .filter(
-            (r): r is PromiseFulfilledResult<CatalogRow> =>
-              r.status === 'fulfilled' && r.value.items.length > 0
-          )
-          .map((r) => r.value);
-
+        const populated = rowResults.filter((r): r is CatalogRow => r !== null);
         setRows(populated);
-        if (populated.length === 0) {
+        if (!hasEmitted && populated.length === 0) {
           setError(`No titles returned from ${chosen.display_name}. Try switching plugins or retry.`);
         }
       } catch (e: any) {

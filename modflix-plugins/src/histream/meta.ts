@@ -10,8 +10,9 @@ export async function getMeta({
 }): Promise<Info> {
   const id = String(link || '').trim();
   const data = await hiStreamJson(`/sapi/t?c=${encodeURIComponent(id)}`, providerContext);
+  const metaObj = data?.meta && typeof data.meta === 'object' ? data.meta : {};
   const groups: any[] = Array.isArray(data?.groups) ? data.groups : [];
-  const title = String(data?.title || data?.name || 'Untitled');
+  const title = String(metaObj.name || data?.title || data?.name || 'Untitled');
   const isSeries =
     String(data?.kind || '').toLowerCase() === 'series' ||
     String(data?.kind || '').toLowerCase() === 'tv' ||
@@ -37,18 +38,35 @@ export async function getMeta({
     }
   }
 
+  const poster = String(metaObj.poster || data?.poster || data?.image || '');
+  const background = String(metaObj.background || data?.backdrop || poster || '');
+  const genres = Array.isArray(metaObj.genres)
+    ? metaObj.genres.map(String).filter(Boolean)
+    : Array.isArray(data?.genres)
+      ? data.genres.map(String).filter(Boolean)
+      : undefined;
+  const castArr: string[] | undefined = Array.isArray(metaObj.cast)
+    ? metaObj.cast.map(String).filter(Boolean).slice(0, 14)
+    : undefined;
+  const directors = Array.isArray(metaObj.director)
+    ? metaObj.director.map((n: any) => ({ name: String(n).trim() })).filter((d: any) => d.name)
+    : undefined;
+
   return {
     title,
-    synopsis: String(data?.overview || data?.description || ''),
-    poster: String(data?.poster || data?.image || ''),
-    image: String(data?.backdrop || data?.poster || data?.image || ''),
+    synopsis: String(metaObj.description || data?.plot || data?.overview || data?.description || ''),
+    poster,
+    image: background || poster,
     imdbId: String(data?.imdb || ''),
     type: isSeries ? 'series' : 'movie',
-    year: data?.year ? String(data.year) : undefined,
-    rating: data?.rating ? String(data.rating) : undefined,
-    runtime: data?.runtime ? String(data.runtime) : undefined,
+    year: metaObj.year || data?.year ? String(metaObj.year || data?.year) : undefined,
+    rating: metaObj.rating || data?.rating ? String(metaObj.rating || data?.rating) : undefined,
+    runtime: metaObj.runtime || data?.runtime ? String(metaObj.runtime || data?.runtime) : undefined,
     quality: linkList[0]?.quality || undefined,
-    tags: Array.isArray(data?.genres) ? data.genres.map(String).filter(Boolean) : undefined,
+    tags: genres && genres.length > 0 ? genres : undefined,
+    cast: castArr && castArr.length > 0 ? castArr : undefined,
+    castDetails: castArr && castArr.length > 0 ? castArr.map((name) => ({ name })) : undefined,
+    directors: directors && directors.length > 0 ? directors : undefined,
     linkList,
   };
 }

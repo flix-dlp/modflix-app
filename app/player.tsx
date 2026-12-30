@@ -757,19 +757,24 @@ export default function PlayerScreen() {
                       </Text>
                     </View>
 
-                    <View style={{ flex: 1, gap: 4 }}>
-                      <Text style={[styles.serverName, { color: theme.text }]} numberOfLines={1}>
+                    <View style={{ flex: 1, gap: 5 }}>
+                      <Text style={[styles.serverName, { color: theme.text }]} numberOfLines={2}>
                         {s.server}
                       </Text>
                       <View style={styles.serverBadges}>
                         <Text style={[styles.serverMeta, { color: theme.textMuted }]}>
                           {s.providerName}
                         </Text>
+                        {/hindi|hin\b/i.test(`${s.server} ${(s.tags || []).join(' ')}`) ? (
+                          <View style={[styles.miniChip, { backgroundColor: 'rgba(251,146,60,0.16)' }]}>
+                            <Text style={[styles.miniChipText, { color: '#FDBA74' }]}>HINDI</Text>
+                          </View>
+                        ) : null}
                         {s.subtitles.length > 0 ? (
                           <View style={styles.miniChip}>
                             <Captions size={9.5} color={theme.sky} />
                             <Text style={[styles.miniChipText, { color: theme.sky }]}>
-                              {s.subtitles.length}
+                              {s.subtitles.length} SUB
                             </Text>
                           </View>
                         ) : null}
@@ -787,7 +792,7 @@ export default function PlayerScreen() {
                     {active ? (
                       <View style={styles.nowPlayingPill}>
                         <Play size={9.5} color="#051B11" fill="#051B11" />
-                        <Text style={styles.nowPlayingPillText}>NOW</Text>
+                        <Text style={styles.nowPlayingPillText}>PLAYING</Text>
                       </View>
                     ) : null}
                   </Pressable>

@@ -743,8 +743,20 @@ export default function SearchScreen() {
                     No matches for &ldquo;{query.trim()}&rdquo;
                   </Text>
                   <Text style={[styles.emptyDesc, { color: theme.textMuted }]}>
-                    Try another spelling or switch to All Plugins.
+                    {searchScope === 'all'
+                      ? 'Try another spelling or a shorter keyword.'
+                      : `Not found in ${enabledPlugins.find((p) => p.value === searchScope)?.display_name || 'this plugin'}. Try searching both plugins.`}
                   </Text>
+                  {searchScope !== 'all' ? (
+                    <Pressable
+                      style={[styles.allBtn, { backgroundColor: '#FFFFFF', marginTop: 6 }]}
+                      onPress={() => setSearchScope('all')}
+                    >
+                      <Text style={[styles.allBtnText, { color: '#0D0D0D' }]}>
+                        Search All Plugins
+                      </Text>
+                    </Pressable>
+                  ) : null}
                 </View>
               ) : (
                 <>

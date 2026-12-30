@@ -1,8 +1,8 @@
 import type { ProviderContext } from '../types';
 import { parseJsonSafe } from '../lib/http';
 
-// Vega HiStream plugin shared client
-export const HISTREAM_HOSTS = ['https://histream.lol', 'https://histream.app'];
+// Vega HiStream plugin shared client (histream.app returns 404 on /enter and /sapi/*)
+export const HISTREAM_HOSTS = ['https://histream.lol'];
 export const DEFAULT_UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 
@@ -24,7 +24,7 @@ export async function ensureHiStreamCookie(ctx: ProviderContext, force = false):
   if (!force) {
     const cached = await ctx.kvStore.get<{ cookie: string; base: string; ts: number }>(SESSION_KEY);
     if (cached?.cookie && Date.now() - cached.ts < SESSION_TTL) {
-      activeBase = cached.base || activeBase;
+      activeBase = HISTREAM_HOSTS[0];
       return cached.cookie;
     }
   }
