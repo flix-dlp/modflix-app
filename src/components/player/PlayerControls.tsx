@@ -1138,8 +1138,8 @@ export function PlayerControls(props: PlayerControlsProps) {
 const styles = StyleSheet.create({
   touchLayer: { ...StyleSheet.absoluteFill },
   overlay: { flex: 1, justifyContent: 'space-between' },
-  topScrim: { position: 'absolute', top: 0, left: 0, right: 0, height: 130 },
-  bottomScrim: { position: 'absolute', bottom: 0, left: 0, right: 0, height: 185 },
+  topScrim: { position: 'absolute', top: 0, left: 0, right: 0, height: 108 },
+  bottomScrim: { position: 'absolute', bottom: 0, left: 0, right: 0, height: 148 },
   topBar: { flexDirection: 'row', alignItems: 'center', gap: 9 },
   glassIconBtn: {
     width: 39,

@@ -896,18 +896,26 @@ export default function DetailsScreen() {
     return out;
   }, [directors, meta?.castDetails, meta?.cast]);
 
-  const backdropH = Math.min(340, Math.max(250, Math.round(height * 0.34)));
+  const backdropH = Math.min(390, Math.max(280, Math.round(height * 0.4)));
   const isVerticalMode = episodeLayout === 'list' || seeAllExpanded;
-  const posterW = isTablet ? 136 : 112;
+  const posterW = isTablet ? 144 : 118;
   const posterH = Math.round(posterW * 1.5);
   const synopsisLong = synopsis.length > 165;
+  const inlineMetaParts = [
+    meta?.isAnime ? 'Anime' : mediaType === 'series' ? 'Series' : 'Movie',
+    year || null,
+    runtime || null,
+    meta?.quality || null,
+    meta?.ageRating || null,
+    status || null,
+  ].filter(Boolean) as string[];
   const primaryCtaText =
     savedProgress && savedPct > 2
       ? mediaType === 'series' && targetEp
         ? `Resume S${targetEp.season} E${targetEp.episode}`
         : `Resume · ${savedPct}%`
       : mediaType === 'movie'
-        ? 'Play'
+        ? 'Play Movie'
         : targetEp
           ? `Play S${targetEp.season} E${targetEp.episode}`
           : 'Play';
@@ -982,13 +990,13 @@ export default function DetailsScreen() {
             ) : null}
             <ScrimGradient
               colors={[
-                rgbaFromHex(theme.bg, 0.42),
-                rgbaFromHex(theme.bg, 0.16),
-                rgbaFromHex(theme.bg, 0.62),
-                rgbaFromHex(theme.bg, 0.94),
+                rgbaFromHex(theme.bg, 0.36),
+                rgbaFromHex(theme.bg, 0.08),
+                rgbaFromHex(theme.bg, 0.56),
+                rgbaFromHex(theme.bg, 0.92),
                 theme.bg,
               ]}
-              offsets={[0, 0.25, 0.56, 0.85, 1]}
+              offsets={[0, 0.3, 0.62, 0.88, 1]}
             />
           </View>
 
@@ -1024,10 +1032,11 @@ export default function DetailsScreen() {
                     <View
                       style={[
                         styles.pluginChip,
-                        { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder },
+                        { backgroundColor: 'rgba(255,255,255,0.1)', borderColor: 'rgba(255,255,255,0.18)' },
                       ]}
                     >
-                      <Text style={[styles.pluginChipText, { color: theme.accentBright }]}>
+                      <View style={[styles.pluginDot, { backgroundColor: theme.emerald }]} />
+                      <Text style={[styles.pluginChipText, { color: 'rgba(255,255,255,0.92)' }]}>
                         {pluginEntry.display_name}
                       </Text>
                     </View>
@@ -1050,102 +1059,46 @@ export default function DetailsScreen() {
                   </Text>
                 ) : null}
 
-                <View style={styles.metaPillsWrap}>
+                <View style={styles.metaInlineRow}>
                   {rating ? (
-                    <View style={[styles.metaPill, { backgroundColor: theme.goldSoft, borderColor: 'rgba(245,197,24,0.3)' }]}>
+                    <View style={[styles.ratingPillHero, { backgroundColor: theme.goldSoft, borderColor: 'rgba(245,197,24,0.34)' }]}>
                       <Star size={10.5} color="#F5C518" fill="#F5C518" />
-                      <Text style={[styles.metaPillText, { color: '#FFD45C' }]}>{rating}</Text>
+                      <Text style={styles.ratingPillHeroText}>{rating}</Text>
                     </View>
                   ) : null}
-                  {[
-                    meta?.isAnime ? 'Anime' : mediaType === 'series' ? 'Series' : 'Movie',
-                    year || null,
-                    runtime || null,
-                    meta?.quality || null,
-                    meta?.ageRating || null,
-                    status || null,
-                  ]
-                    .filter(Boolean)
-                    .map((part) => (
-                      <View
-                        key={String(part)}
-                        style={[
-                          styles.metaPill,
-                          { backgroundColor: 'rgba(255,255,255,0.08)', borderColor: theme.cardBorder },
-                        ]}
-                      >
-                        <Text style={styles.metaPillText}>{part}</Text>
-                      </View>
-                    ))}
+                  {inlineMetaParts.map((part, idx) => (
+                    <React.Fragment key={`${part}-${idx}`}>
+                      {(idx > 0 || rating) ? <View style={styles.metaInlineDot} /> : null}
+                      <Text style={styles.metaInlineText}>{part}</Text>
+                    </React.Fragment>
+                  ))}
                 </View>
               </View>
             </View>
 
-            {/* Primary Action Row: Play Pill + 1DM Download + Bookmark + More (⋯) */}
+            {/* Primary Action Block: Full-Width Play CTA + 4-Button Quick Utility Dock */}
             <View style={styles.actionBlock}>
-              <View style={styles.primaryActionRow}>
-                <Pressable
-                  style={({ pressed }) => [
-                    styles.primaryPlayBtn,
-                    { backgroundColor: '#FFFFFF' },
-                    pressed && { opacity: 0.88, transform: [{ scale: 0.98 }] },
-                    Platform.OS === 'web'
-                      ? ({ boxShadow: '0 8px 26px rgba(0,0,0,0.48)', cursor: 'pointer' } as any)
-                      : styles.playShadow,
-                  ]}
-                  onPress={handlePrimaryPlay}
-                  disabled={instantLoadingKey === 'primary'}
-                >
-                  {instantLoadingKey === 'primary' ? (
-                    <ActivityIndicator size="small" color="#0D0D0D" />
-                  ) : (
-                    <Play size={18} color="#0D0D0D" fill="#0D0D0D" style={{ marginLeft: 1.5 }} />
-                  )}
-                  <Text style={[styles.primaryPlayText, { color: '#0D0D0D' }]} numberOfLines={1}>
-                    {instantLoadingKey === 'primary' ? 'Starting…' : primaryCtaText}
-                  </Text>
-                </Pressable>
-
-                <Pressable
-                  style={({ pressed }) => [
-                    styles.actionCircleBtn,
-                    { backgroundColor: theme.emeraldSoft, borderColor: 'rgba(34,211,124,0.38)' },
-                    pressed && { opacity: 0.78, transform: [{ scale: 0.94 }] },
-                  ]}
-                  onPress={handleOpenDownload}
-                  accessibilityLabel="1DM Download"
-                >
-                  <Download size={19} color={theme.emerald} />
-                </Pressable>
-
-                <Pressable
-                  style={({ pressed }) => [
-                    styles.actionCircleBtn,
-                    saved && { backgroundColor: '#FFFFFF', borderColor: '#FFFFFF' },
-                    pressed && { opacity: 0.78, transform: [{ scale: 0.94 }] },
-                  ]}
-                  onPress={handleToggleWatchlist}
-                  accessibilityLabel={saved ? 'Remove from watchlist' : 'Add to watchlist'}
-                >
-                  {saved ? (
-                    <Check size={19} color="#0D0D0D" strokeWidth={2.5} />
-                  ) : (
-                    <Bookmark size={19} color="#FFFFFF" />
-                  )}
-                </Pressable>
-
-                <Pressable
-                  style={({ pressed }) => [
-                    styles.actionCircleBtn,
-                    moreActionsOpen && { backgroundColor: 'rgba(255,255,255,0.22)' },
-                    pressed && { opacity: 0.78, transform: [{ scale: 0.94 }] },
-                  ]}
-                  onPress={() => setMoreActionsOpen((v) => !v)}
-                  accessibilityLabel="More actions"
-                >
-                  <MoreHorizontal size={19} color="#FFFFFF" />
-                </Pressable>
-              </View>
+              <Pressable
+                style={({ pressed }) => [
+                  styles.primaryPlayBtn,
+                  { backgroundColor: '#FFFFFF' },
+                  pressed && { opacity: 0.9, transform: [{ scale: 0.985 }] },
+                  Platform.OS === 'web'
+                    ? ({ boxShadow: '0 10px 28px rgba(0,0,0,0.52)', cursor: 'pointer' } as any)
+                    : styles.playShadow,
+                ]}
+                onPress={handlePrimaryPlay}
+                disabled={instantLoadingKey === 'primary'}
+              >
+                {instantLoadingKey === 'primary' ? (
+                  <ActivityIndicator size="small" color="#0D0D0D" />
+                ) : (
+                  <Play size={18} color="#0D0D0D" fill="#0D0D0D" style={{ marginLeft: 2 }} />
+                )}
+                <Text style={[styles.primaryPlayText, { color: '#0D0D0D' }]} numberOfLines={1}>
+                  {instantLoadingKey === 'primary' ? 'Starting stream…' : primaryCtaText}
+                </Text>
+              </Pressable>
 
               {savedProgress && savedPct > 2 ? (
                 <View style={styles.resumeInlineRow}>
@@ -1163,38 +1116,88 @@ export default function DetailsScreen() {
                 </View>
               ) : null}
 
-              {moreActionsOpen ? (
-                <View style={styles.morePillsRow}>
-                  <Pressable
+              <View
+                style={[
+                  styles.utilityDock,
+                  {
+                    backgroundColor: 'rgba(255,255,255,0.04)',
+                    borderColor: 'rgba(255,255,255,0.09)',
+                  },
+                ]}
+              >
+                <Pressable
+                  style={({ pressed }) => [styles.utilityItem, pressed && { opacity: 0.65 }]}
+                  onPress={handleOpenDownload}
+                  accessibilityLabel="1DM Download"
+                >
+                  <View
                     style={[
-                      styles.morePill,
-                      {
-                        backgroundColor: titleWatched ? theme.emeraldSoft : theme.bgElevated,
-                        borderColor: titleWatched ? 'rgba(34,211,124,0.4)' : theme.cardBorderStrong,
+                      styles.utilityIconWrap,
+                      { backgroundColor: theme.emeraldSoft, borderColor: 'rgba(34,211,124,0.32)' },
+                    ]}
+                  >
+                    <Download size={17} color={theme.emerald} />
+                  </View>
+                  <Text style={[styles.utilityLabel, { color: theme.emerald }]}>Download</Text>
+                </Pressable>
+
+                <Pressable
+                  style={({ pressed }) => [styles.utilityItem, pressed && { opacity: 0.65 }]}
+                  onPress={handleToggleWatchlist}
+                  accessibilityLabel={saved ? 'Remove from watchlist' : 'Add to watchlist'}
+                >
+                  <View
+                    style={[
+                      styles.utilityIconWrap,
+                      saved && { backgroundColor: '#FFFFFF', borderColor: '#FFFFFF' },
+                    ]}
+                  >
+                    {saved ? (
+                      <Check size={17} color="#0D0D0D" strokeWidth={2.5} />
+                    ) : (
+                      <Bookmark size={17} color="#FFFFFF" />
+                    )}
+                  </View>
+                  <Text style={[styles.utilityLabel, saved && { color: '#FFFFFF' }]}>
+                    {saved ? 'Saved' : 'My List'}
+                  </Text>
+                </Pressable>
+
+                <Pressable
+                  style={({ pressed }) => [styles.utilityItem, pressed && { opacity: 0.65 }]}
+                  onPress={() => {
+                    toggleWatchedKey(watchKey);
+                    flashToast(titleWatched ? 'Marked Unwatched' : 'Marked Watched');
+                  }}
+                  accessibilityLabel={titleWatched ? 'Mark unwatched' : 'Mark watched'}
+                >
+                  <View
+                    style={[
+                      styles.utilityIconWrap,
+                      titleWatched && {
+                        backgroundColor: theme.emeraldSoft,
+                        borderColor: 'rgba(34,211,124,0.38)',
                       },
                     ]}
-                    onPress={() => {
-                      toggleWatchedKey(watchKey);
-                      flashToast(titleWatched ? 'Marked Unwatched' : 'Marked Watched');
-                    }}
                   >
-                    <CheckCircle2 size={15} color={titleWatched ? theme.emerald : '#FFFFFF'} />
-                    <Text style={[styles.morePillText, titleWatched && { color: theme.emerald }]}>
-                      {titleWatched ? 'Watched' : 'Mark Watched'}
-                    </Text>
-                  </Pressable>
-                  <Pressable
-                    style={[styles.morePill, { backgroundColor: theme.bgElevated, borderColor: theme.cardBorderStrong }]}
-                    onPress={() => {
-                      setMoreActionsOpen(false);
-                      handleShare();
-                    }}
-                  >
-                    <Share2 size={15} color="#FFFFFF" />
-                    <Text style={styles.morePillText}>Share</Text>
-                  </Pressable>
-                </View>
-              ) : null}
+                    <CheckCircle2 size={17} color={titleWatched ? theme.emerald : '#FFFFFF'} />
+                  </View>
+                  <Text style={[styles.utilityLabel, titleWatched && { color: theme.emerald }]}>
+                    {titleWatched ? 'Watched' : 'Mark Seen'}
+                  </Text>
+                </Pressable>
+
+                <Pressable
+                  style={({ pressed }) => [styles.utilityItem, pressed && { opacity: 0.65 }]}
+                  onPress={handleShare}
+                  accessibilityLabel="Share"
+                >
+                  <View style={styles.utilityIconWrap}>
+                    <Share2 size={16} color="#FFFFFF" />
+                  </View>
+                  <Text style={styles.utilityLabel}>Share</Text>
+                </Pressable>
+              </View>
             </View>
 
             {/* Left-Aligned Editorial Synopsis */}
@@ -1257,37 +1260,52 @@ export default function DetailsScreen() {
                   <Pressable
                     disabled={(meta?.linkList.length || 0) <= 1}
                     onPress={() => setSeasonSheetOpen(true)}
-                    style={styles.seasonTrigger}
+                    style={[
+                      styles.seasonTriggerPill,
+                      {
+                        backgroundColor: 'rgba(255,255,255,0.06)',
+                        borderColor: 'rgba(255,255,255,0.12)',
+                      },
+                    ]}
                   >
-                    <View style={styles.seasonTriggerTop}>
-                      <Text style={[styles.seasonHeading, { color: theme.text }]}>
-                        {meta?.linkList[groupIdx]?.title || 'Season 1'}
-                      </Text>
-                      {(meta?.linkList.length || 0) > 1 ? (
-                        <ChevronDown size={19} color="rgba(255,255,255,0.68)" />
-                      ) : null}
-                    </View>
-                    <View style={[styles.seasonUnderline, { backgroundColor: theme.accent }]} />
-                    <Text style={[styles.epCountSub, { color: theme.textMuted }]}>
-                      {episodesLoading
-                        ? 'Loading episodes…'
-                        : activeEpisodes.length === 1
-                          ? '1 episode'
-                          : `${activeEpisodes.length} episodes`}
+                    <Text style={[styles.seasonHeading, { color: theme.text }]}>
+                      {meta?.linkList[groupIdx]?.title || 'Season 1'}
                     </Text>
+                    <View style={styles.seasonCountBadge}>
+                      <Text style={styles.seasonCountBadgeText}>
+                        {episodesLoading ? '…' : activeEpisodes.length}
+                      </Text>
+                    </View>
+                    {(meta?.linkList.length || 0) > 1 ? (
+                      <ChevronDown size={16} color="rgba(255,255,255,0.72)" />
+                    ) : null}
                   </Pressable>
 
                   <View style={styles.epHeaderControls}>
                     <Pressable
                       hitSlop={6}
-                      style={styles.layoutToggleBtn}
+                      style={[
+                        styles.layoutToggleBtn,
+                        epSearchOpen && { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder },
+                      ]}
+                      onPress={() => setEpSearchOpen((v) => !v)}
+                      accessibilityLabel="Search episodes"
+                    >
+                      <Search size={15} color={epSearchOpen ? theme.accentBright : 'rgba(255,255,255,0.82)'} />
+                    </Pressable>
+                    <Pressable
+                      hitSlop={6}
+                      style={[
+                        styles.layoutToggleBtn,
+                        sortDesc && { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder },
+                      ]}
                       onPress={() => {
                         setSortDesc((v) => !v);
                         flashToast(sortDesc ? 'Oldest First' : 'Newest First');
                       }}
                       accessibilityLabel="Toggle episode order"
                     >
-                      <ArrowDownUp size={18} color={sortDesc ? theme.accentBright : 'rgba(255,255,255,0.82)'} />
+                      <ArrowDownUp size={15} color={sortDesc ? theme.accentBright : 'rgba(255,255,255,0.82)'} />
                     </Pressable>
                     <Pressable
                       hitSlop={6}
@@ -1298,20 +1316,18 @@ export default function DetailsScreen() {
                       }}
                     >
                       {isVerticalMode ? (
-                        <GalleryHorizontalEnd size={19} color="rgba(255,255,255,0.82)" />
+                        <GalleryHorizontalEnd size={16} color="rgba(255,255,255,0.82)" />
                       ) : (
-                        <List size={19} color="rgba(255,255,255,0.82)" />
+                        <List size={16} color="rgba(255,255,255,0.82)" />
                       )}
                     </Pressable>
-                    <Pressable hitSlop={6} onPress={() => setSeeAllExpanded((v) => !v)}>
-                      <Text style={[styles.seeAllText, { color: theme.textSecondary }]}>
-                        {filteredEpisodes.length > CHUNK_SIZE || episodeLayout === 'carousel'
-                          ? seeAllExpanded
-                            ? 'Show less'
-                            : 'See all'
-                          : ''}
-                      </Text>
-                    </Pressable>
+                    {filteredEpisodes.length > CHUNK_SIZE || episodeLayout === 'carousel' ? (
+                      <Pressable hitSlop={6} onPress={() => setSeeAllExpanded((v) => !v)}>
+                        <Text style={[styles.seeAllText, { color: theme.textSecondary }]}>
+                          {seeAllExpanded ? 'Less' : 'All'}
+                        </Text>
+                      </Pressable>
+                    ) : null}
                   </View>
                 </View>
 
@@ -2378,34 +2394,34 @@ const styles = StyleSheet.create({
   },
   stickyTitle: { flex: 1, color: '#FFFFFF', fontSize: 15.5, fontWeight: '700', textAlign: 'center' },
   banner: { width: '100%', overflow: 'hidden' },
-  container: { width: '100%', maxWidth: 880, alignSelf: 'center', marginTop: -120 },
+  container: { width: '100%', maxWidth: 900, alignSelf: 'center', marginTop: -136 },
   heroEditorialRow: {
     flexDirection: 'row',
     alignItems: 'flex-end',
     paddingHorizontal: 18,
-    gap: 15,
+    gap: 16,
   },
   heroPosterCard: {
-    borderRadius: 14,
+    borderRadius: 16,
     overflow: 'hidden',
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
     ...(Platform.OS === 'web'
-      ? ({ boxShadow: '0 18px 36px rgba(0,0,0,0.72)' } as any)
+      ? ({ boxShadow: '0 20px 44px rgba(0,0,0,0.78)' } as any)
       : {
-          elevation: 12,
+          elevation: 14,
           shadowColor: '#000',
-          shadowOpacity: 0.65,
-          shadowRadius: 16,
-          shadowOffset: { width: 0, height: 8 },
+          shadowOpacity: 0.7,
+          shadowRadius: 18,
+          shadowOffset: { width: 0, height: 10 },
         }),
   },
   heroInfoCol: {
     flex: 1,
-    gap: 7,
-    paddingBottom: 2,
+    gap: 8,
+    paddingBottom: 4,
   },
   heroBadgesTop: {
     flexDirection: 'row',
@@ -2414,64 +2430,73 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   pluginChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
     paddingHorizontal: 9,
-    paddingVertical: 3.5,
+    paddingVertical: 4,
     borderRadius: radius.pill,
     borderWidth: 1,
   },
+  pluginDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
   pluginChipText: {
     fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.3,
+    fontWeight: '700',
+    letterSpacing: 0.2,
   },
   honorPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
     paddingHorizontal: 8,
-    paddingVertical: 3.5,
+    paddingVertical: 4,
     borderRadius: radius.pill,
   },
   honorText: { fontSize: 10, fontWeight: '800', letterSpacing: 0.2 },
   title: {
-    fontSize: 25,
-    lineHeight: 30,
+    fontSize: 27,
+    lineHeight: 32,
     fontWeight: '800',
-    letterSpacing: -0.6,
+    letterSpacing: -0.7,
     textAlign: 'left',
   },
-  originalTitle: { fontSize: 12.5, fontWeight: '500', textAlign: 'left', marginTop: -3 },
-  metaPillsWrap: {
+  originalTitle: { fontSize: 12.5, fontWeight: '500', textAlign: 'left', marginTop: -4 },
+  metaInlineRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
-    gap: 5,
+    gap: 6,
     marginTop: 2,
   },
-  metaPill: {
+  ratingPillHero: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 3.5,
-    borderRadius: 7,
+    gap: 3.5,
+    paddingHorizontal: 7.5,
+    paddingVertical: 2.5,
+    borderRadius: radius.pill,
     borderWidth: 1,
   },
-  metaPillText: { color: 'rgba(255,255,255,0.88)', fontSize: 11, fontWeight: '700' },
+  ratingPillHeroText: { color: '#FFD45C', fontSize: 11, fontWeight: '800' },
+  metaInlineDot: {
+    width: 3,
+    height: 3,
+    borderRadius: 1.5,
+    backgroundColor: 'rgba(255,255,255,0.36)',
+  },
+  metaInlineText: { color: 'rgba(255,255,255,0.8)', fontSize: 12, fontWeight: '600' },
   actionBlock: {
     paddingHorizontal: 18,
     marginTop: 20,
-    gap: 11,
-  },
-  primaryActionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    width: '100%',
-    gap: 9,
+    gap: 12,
   },
   primaryPlayBtn: {
-    flex: 1,
-    height: 48,
+    width: '100%',
+    height: 50,
     borderRadius: radius.pill,
     flexDirection: 'row',
     alignItems: 'center',
@@ -2480,24 +2505,46 @@ const styles = StyleSheet.create({
   },
   playShadow: {
     shadowColor: '#000',
-    shadowOpacity: 0.45,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 6,
+    shadowOpacity: 0.5,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 7,
   },
-  primaryPlayText: { fontSize: 15, fontWeight: '800', letterSpacing: -0.1 },
-  actionCircleBtn: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: 'rgba(255,255,255,0.1)',
+  primaryPlayText: { fontSize: 15.5, fontWeight: '800', letterSpacing: -0.15 },
+  utilityDock: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderRadius: 18,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.16)',
+    paddingVertical: 10,
+    paddingHorizontal: 6,
+    ...(Platform.OS === 'web'
+      ? ({ backdropFilter: 'blur(18px)', WebkitBackdropFilter: 'blur(18px)' } as any)
+      : null),
+  },
+  utilityItem: {
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    ...(Platform.OS === 'web'
-      ? ({ backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)', cursor: 'pointer' } as any)
-      : null),
+    gap: 5,
+    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
+  },
+  utilityIconWrap: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.12)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  utilityLabel: {
+    color: 'rgba(255,255,255,0.78)',
+    fontSize: 10.5,
+    fontWeight: '700',
+    letterSpacing: 0.1,
   },
   resumeInlineRow: {
     flexDirection: 'row',
@@ -2532,15 +2579,37 @@ const styles = StyleSheet.create({
   genreTagText: { fontSize: 11.5, fontWeight: '600' },
   episodesSection: { marginTop: 26, gap: 12 },
   epLoadingWrap: { paddingVertical: 20, paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  epHeaderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 18 },
-  seasonTrigger: { paddingVertical: 2 },
-  seasonTriggerTop: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  seasonHeading: { fontSize: 22, lineHeight: 26, fontWeight: '700', letterSpacing: -0.35 },
-  seasonUnderline: { width: 28, height: 2, borderRadius: 1, marginTop: 3, marginBottom: 4 },
+  epHeaderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 18, gap: 10 },
+  seasonTriggerPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+  },
+  seasonHeading: { fontSize: 16.5, lineHeight: 20, fontWeight: '800', letterSpacing: -0.25 },
+  seasonCountBadge: {
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: radius.pill,
+    backgroundColor: 'rgba(255,255,255,0.1)',
+  },
+  seasonCountBadgeText: { color: 'rgba(255,255,255,0.78)', fontSize: 11, fontWeight: '700' },
   epCountSub: { fontSize: 11.5, fontWeight: '500' },
-  epHeaderControls: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  layoutToggleBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
-  seeAllText: { fontSize: 13, fontWeight: '700' },
+  epHeaderControls: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  layoutToggleBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.1)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  seeAllText: { fontSize: 12.5, fontWeight: '700', paddingHorizontal: 4 },
   epSearchBox: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -2628,7 +2697,7 @@ const styles = StyleSheet.create({
     fontWeight: '900',
     letterSpacing: 0.4,
   },
-  vertThumbWrap: { width: 118, height: 68, borderRadius: 10, overflow: 'hidden', justifyContent: 'center', alignItems: 'center' },
+  vertThumbWrap: { width: 126, height: 72, borderRadius: 10, overflow: 'hidden', justifyContent: 'center', alignItems: 'center', flexShrink: 0 },
   vertPlayOverlay: {
     width: 30,
     height: 30,
@@ -2663,13 +2732,13 @@ const styles = StyleSheet.create({
   sectionBlock: { marginTop: 28, gap: 12 },
   blockHeading: { fontSize: 19, fontWeight: '700', letterSpacing: -0.3, paddingHorizontal: 16 },
   castRail: { paddingHorizontal: 16, gap: 12 },
-  castCard: { width: 76, alignItems: 'center', gap: 5 },
-  castAvatar: { width: 60, height: 60, borderRadius: 30, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  castCard: { width: 82, alignItems: 'center', gap: 6 },
+  castAvatar: { width: 64, height: 64, borderRadius: 32, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   castInitials: { color: '#FFFFFF', fontSize: 16, fontWeight: '800' },
-  castName: { color: 'rgba(255,255,255,0.88)', fontSize: 11, fontWeight: '600', textAlign: 'center', lineHeight: 14 },
-  castRole: { color: 'rgba(255,255,255,0.48)', fontSize: 9.5, fontWeight: '500', textAlign: 'center', marginTop: -2 },
-  detailsTableSection: { marginTop: 28, paddingHorizontal: 16, gap: 11 },
-  detailsCard: { borderRadius: 16, borderWidth: 1, overflow: 'hidden' },
+  castName: { color: 'rgba(255,255,255,0.9)', fontSize: 11.5, fontWeight: '600', textAlign: 'center', lineHeight: 14.5 },
+  castRole: { color: 'rgba(255,255,255,0.52)', fontSize: 10, fontWeight: '500', textAlign: 'center', marginTop: -3 },
+  detailsTableSection: { marginTop: 28, paddingHorizontal: 18, gap: 11 },
+  detailsCard: { borderRadius: 18, borderWidth: 1, overflow: 'hidden' },
   detailDivider: { height: 1, marginLeft: 14 },
   detailRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16, paddingHorizontal: 14, paddingVertical: 11 },
   detailLabel: { fontSize: 12.5, fontWeight: '600', width: 92 },

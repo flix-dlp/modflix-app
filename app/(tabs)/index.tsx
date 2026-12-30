@@ -334,15 +334,16 @@ export default function HomeScreen() {
         scrollEventThrottle={16}
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 16) + 104 }}
         refreshControl={
-          <RefreshControl
-            enabled={!loading}
-            refreshing={refreshing}
-            onRefresh={() => load(true)}
-            tintColor={theme.accent}
-            colors={[theme.accentBright]}
-            progressBackgroundColor={theme.bgElevated}
-            progressViewOffset={insets.top + 12}
-          />
+          loading ? undefined : (
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={() => load(true)}
+              tintColor={theme.accent}
+              colors={[theme.accentBright]}
+              progressBackgroundColor={theme.bgElevated}
+              progressViewOffset={insets.top + 12}
+            />
+          )
         }
       >
         {loading ? (

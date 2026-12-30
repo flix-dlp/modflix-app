@@ -9,13 +9,13 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/flix-dlp/modflix-app/releases/latest/download/app-release.apk"><img src="https://img.shields.io/badge/Download_APK-v1.0.1-E50914.svg?style=for-the-badge&logo=android&logoColor=white" alt="Download ModFlix APK" /></a>
+  <a href="https://github.com/flix-dlp/modflix-app/releases/latest/download/app-release.apk"><img src="https://img.shields.io/badge/Download_APK-v1.0.2-E50914.svg?style=for-the-badge&logo=android&logoColor=white" alt="Download ModFlix APK" /></a>
   <a href="https://t.me/modflixOfficial"><img src="https://img.shields.io/badge/Telegram-@modflixOfficial-26A5E4.svg?style=for-the-badge&logo=telegram&logoColor=white" alt="Join ModFlix Telegram" /></a>
   <a href="https://github.com/flix-dlp/vega-providers"><img src="https://img.shields.io/badge/Plugins-Vega_10_Providers-7C3AED.svg?style=for-the-badge&logo=github&logoColor=white" alt="Vega Providers" /></a>
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-v1.0.1-E50914.svg?style=for-the-badge&logo=android&logoColor=white" alt="Version v1.0.1" />
+  <img src="https://img.shields.io/badge/Version-v1.0.2-E50914.svg?style=for-the-badge&logo=android&logoColor=white" alt="Version v1.0.2" />
   <img src="https://img.shields.io/badge/Expo-57-000020.svg?style=for-the-badge&logo=expo&logoColor=white" alt="Expo 57" />
   <img src="https://img.shields.io/badge/React_Native-0.86-61DAFB.svg?style=for-the-badge&logo=react&logoColor=black" alt="React Native 0.86" />
   <img src="https://img.shields.io/badge/TypeScript-5.9-3178C6.svg?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript 5.9" />
@@ -97,25 +97,24 @@
 
 ## 🚀 Setup & Installation
 
-### Android APK (`v1.0.1` · `arm64-v8a`)
-1. Download directly: **[app-release.apk (31 MB)](https://github.com/flix-dlp/modflix-app/releases/download/v1.0.1/app-release.apk)** — or visit **[GitHub Releases](https://github.com/flix-dlp/modflix-app/releases/latest)** / **[@modflixOfficial](https://t.me/modflixOfficial)**.
+### Android APK (`v1.0.2` · `arm64-v8a`)
+1. Download directly: **[app-release.apk](https://github.com/flix-dlp/modflix-app/releases/latest/download/app-release.apk)** — or visit **[GitHub Releases](https://github.com/flix-dlp/modflix-app/releases/latest)** / **[@modflixOfficial](https://t.me/modflixOfficial)**.
 2. Enable *"Install from unknown sources"* in your Android settings if prompted.
 3. Install, open **ModFlix**, and start streaming.
 
 | Field | Value |
 | :--- | :--- |
-| **Version** | `1.0.1` (`versionCode: 2`) |
+| **Version** | `1.0.2` (`versionCode: 3`) |
 | **Package ID** | `com.flixdlp.modflix` |
 | **Architecture** | `arm64-v8a` (Android 7.0+ / API 24–36) |
-| **Signature** | Verified · APK Signature Scheme v2 (`CN=Android Debug` — in-place upgrade over `v1.0.0`) |
-| **SHA-256** | `4de3191bdfea5fee698e29d4c70a430c6758a4ad419275e485bebac12327908b` |
+| **Signature** | Verified · APK Signature Scheme v2 (`CN=Android Debug` — in-place upgrade over `v1.0.0` / `v1.0.1`) |
 
-**What's New in `v1.0.1`:**
-- Fixed images on Home, Search, Details, Library & Episodes (`SmartImage` Cloudflare mirror + direct fallback)
-- Strict selected-provider filtering in Streams & Downloads
-- Fixed 1DM download stalling at 99% (real `Promise.race` timeouts)
-- Native Android External Player chooser (`VLC` / `MX Player` / `mpv` — never browser)
-- Android external SRT/VTT subtitle overlay + Telegram & Update popups
+**What's New in `v1.0.2`:**
+- Fixed solid black overlays over Home, Continue Watching, Top 10, Hero, Details backdrop & Episode thumbnails (`ScrimGradient` Android SVG alpha fix)
+- Fixed VideoPlayer landscape strip bug (top/bottom scrims now smoothly transparent + compact heights)
+- Fixed Home loading white pull-to-refresh circle over skeleton
+- Redesigned Details page: taller cinematic hero, inline metadata row, full-width Play pill + 4-button glass utility dock, pill Season selector & upgraded cards
+- Provider fixes synced: HiStream Pixeldrain direct MKV + Net77 promo/ad clip rejection (`v2.1.1`)
 
 ### Run on Localhost Web (Zero VPS)
 ```bash
