@@ -37,6 +37,7 @@ import { ScrimGradient } from '@/components/ScrimGradient';
 import type { PluginStream } from '@/plugins/types';
 import { qualityColor, radius, useTheme } from '@/theme';
 import type { PlayerMediaInfo, PlayerTrack, VideoResizeMode } from './types';
+import { formatTrackChipLabel, formatTrackDisplay } from './trackLabels';
 
 function formatTime(sec: number): string {
   if (!isFinite(sec) || sec < 0) return '0:00';
@@ -229,7 +230,7 @@ export function PlayerControls(props: PlayerControlsProps) {
   };
 
   const audioChipLabel = activeAudioTrack
-    ? (activeAudioTrack.lang || activeAudioTrack.title || 'Audio').slice(0, 10).toUpperCase()
+    ? formatTrackChipLabel(activeAudioTrack, 'Audio')
     : audioTracks.length > 0
       ? `Audio (${audioTracks.length})`
       : availableStreams.length > 1
@@ -664,10 +665,10 @@ export function PlayerControls(props: PlayerControlsProps) {
                   numberOfLines={1}
                 >
                   {activeSubTrack
-                    ? (activeSubTrack.lang || 'Sub').toUpperCase()
+                    ? `CC · ${formatTrackChipLabel(activeSubTrack, 'On')}`
                     : subTracks.length > 0
-                      ? `Subs (${subTracks.length})`
-                      : 'Subs'}
+                      ? `CC (${subTracks.length})`
+                      : 'CC'}
                 </Text>
               </Pressable>
 
@@ -948,7 +949,7 @@ export function PlayerControls(props: PlayerControlsProps) {
                       </Text>
                     </View>
                   ) : (
-                    audioTracks.map((t) => (
+                    audioTracks.map((t, idx) => (
                       <Pressable
                         key={`a-${t.id}`}
                         style={[
@@ -967,13 +968,13 @@ export function PlayerControls(props: PlayerControlsProps) {
                       >
                         <View style={{ flex: 1 }}>
                           <Text style={[styles.trackText, { color: theme.text }]}>
-                            {t.title}
+                            {formatTrackDisplay(t, idx)}
                           </Text>
-                          {t.lang ? (
-                            <Text style={{ color: theme.textMuted, fontSize: 11, fontWeight: '600', marginTop: 1 }}>
-                              Language: {t.lang.toUpperCase()}
-                            </Text>
-                          ) : null}
+                          <Text style={{ color: theme.textMuted, fontSize: 11, fontWeight: '600', marginTop: 1 }}>
+                            {t.lang && !/^(und|unk)$/i.test(t.lang)
+                              ? `${t.lang.toUpperCase()} · Embedded Audio`
+                              : 'Embedded Audio Track'}
+                          </Text>
                         </View>
                         {t.selected ? (
                           <Check size={17} color={theme.emerald} strokeWidth={2.8} />
@@ -1064,7 +1065,7 @@ export function PlayerControls(props: PlayerControlsProps) {
                       No subtitles available for this stream.
                     </Text>
                   ) : (
-                    subTracks.map((t) => (
+                    subTracks.map((t, idx) => (
                       <Pressable
                         key={`s-${t.id}`}
                         style={[
@@ -1081,9 +1082,15 @@ export function PlayerControls(props: PlayerControlsProps) {
                           setTracksOpen(false);
                         }}
                       >
-                        <Text style={[styles.trackText, { color: theme.text }]}>
-                          {t.title} {t.lang ? `(${t.lang.toUpperCase()})` : ''}
-                        </Text>
+                        <View style={{ flex: 1 }}>
+                          <Text style={[styles.trackText, { color: theme.text }]}>
+                            {formatTrackDisplay(t, idx)}
+                          </Text>
+                          <Text style={{ color: theme.textMuted, fontSize: 11, fontWeight: '600', marginTop: 1 }}>
+                            {t.external ? 'CC · External / Playlist' : 'CC · Embedded'}
+                            {t.lang && !/^(und|unk)$/i.test(t.lang) ? ` · ${t.lang.toUpperCase()}` : ''}
+                          </Text>
+                        </View>
                         {t.selected ? <Check size={16} color={theme.sky} /> : null}
                       </Pressable>
                     ))

@@ -9,14 +9,14 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/flix-dlp/modflix-app/releases/latest/download/app-release.apk"><img src="https://img.shields.io/badge/Download_APK-v1.0.3-E50914.svg?style=for-the-badge&logo=android&logoColor=white" alt="Download ModFlix APK" /></a>
+  <a href="https://github.com/flix-dlp/modflix-app/releases/latest/download/app-release.apk"><img src="https://img.shields.io/badge/Download_APK-v1.0.4-E50914.svg?style=for-the-badge&logo=android&logoColor=white" alt="Download ModFlix APK" /></a>
   <a href="https://flix-dlp.github.io/modflix-app/"><img src="https://img.shields.io/badge/Official_Website-ModFlix-1E88E5.svg?style=for-the-badge&logo=googlechrome&logoColor=white" alt="ModFlix Website" /></a>
   <a href="https://t.me/modflixOfficial"><img src="https://img.shields.io/badge/Telegram-@modflixOfficial-26A5E4.svg?style=for-the-badge&logo=telegram&logoColor=white" alt="Join ModFlix Telegram" /></a>
   <img src="https://img.shields.io/badge/Plugins-2_Native_Built--In-7C3AED.svg?style=for-the-badge&logo=android&logoColor=white" alt="2 Native Plugins" />
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-v1.0.3-E50914.svg?style=for-the-badge&logo=android&logoColor=white" alt="Version v1.0.3" />
+  <img src="https://img.shields.io/badge/Version-v1.0.4-E50914.svg?style=for-the-badge&logo=android&logoColor=white" alt="Version v1.0.4" />
   <img src="https://img.shields.io/badge/Expo-57-000020.svg?style=for-the-badge&logo=expo&logoColor=white" alt="Expo 57" />
   <img src="https://img.shields.io/badge/React_Native-0.86-61DAFB.svg?style=for-the-badge&logo=react&logoColor=black" alt="React Native 0.86" />
   <img src="https://img.shields.io/badge/TypeScript-5.9-3178C6.svg?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript 5.9" />
@@ -90,24 +90,22 @@
 
 ## 🚀 Setup & Installation
 
-### Android APK (`v1.0.3` · `arm64-v8a`)
+### Android APK (`v1.0.4` · `arm64-v8a`)
 1. Download directly: **[app-release.apk](https://github.com/flix-dlp/modflix-app/releases/latest/download/app-release.apk)** — or visit **[GitHub Releases](https://github.com/flix-dlp/modflix-app/releases/latest)** / **[@modflixOfficial](https://t.me/modflixOfficial)**.
 2. Enable *"Install from unknown sources"* in your Android settings if prompted.
 3. Install, open **ModFlix**, and start streaming.
 
 | Field | Value |
 | :--- | :--- |
-| **Version** | `1.0.3` (`versionCode: 4`) |
+| **Version** | `1.0.4` (`versionCode: 5`) |
 | **Package ID** | `com.flixdlp.modflix` |
 | **Architecture** | `arm64-v8a` (Android 7.0+ / API 24–36) |
-| **Signature** | Verified · APK Signature Scheme v2 (`CN=Android Debug` — in-place upgrade over `v1.0.0`–`v1.0.2`) |
+| **Signature** | Verified · APK Signature Scheme v2 (`CN=Android Debug` — in-place upgrade over `v1.0.0`–`v1.0.3`) |
 
-**What's New in `v1.0.3`:**
-- Streamlined to **2 built-in native plugins** (`MovieBox` & `Castle VIP`) — zero TMDB for catalog, details, or episodes
-- Upgraded **Streams & 1DM Download** sheet with instant `Stream` | `1DM Download` segmented toggle + `BEST` / `HINDI` / `SUB` / `SKIP` tags
-- Upgraded **In-Player Sources** sheet and redesigned **Settings** hub (live stats bar, color-coded icon tiles, dynamic version, min-1-plugin guard)
-- Progressive **Home** row loading (no blank timeout wipes) + 1-tap `Search All Plugins` button on empty single-plugin searches
-- Removed bottom `Details` table from the Details page
+**What's New in `v1.0.4`:**
+- Fixed **MovieBox** loading on Android 4G (removed `Content-Type` on GET, explicit `x-user` + `set-cookie` token extraction, cached home body, safe `TextDecoder` fallback & real error visibility)
+- Fixed **Android bottom nav bar** touch handling (flattened nested elevations & replaced `Pressable` clipping with `TouchableOpacity`)
+- **Nuvio-style Stream Player Audio & CC selector**: auto-parses HLS master playlist Audio/Subtitle tracks, replaces `UND` with real language names (`Hindi`, `English`, `Tamil`, etc.), crisp `CC` chip
 
 ### Run on Localhost Web (Zero VPS)
 ```bash

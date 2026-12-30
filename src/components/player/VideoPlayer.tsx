@@ -21,6 +21,10 @@ import {
   parseSubtitleText,
   type SubtitleCue,
 } from './subtitleParser';
+import {
+  formatLanguageName,
+  parseHlsMasterTracks,
+} from './trackLabels';
 import type {
   PlayerMediaInfo,
   PlayerTrack,
@@ -127,6 +131,7 @@ export const VideoPlayer = forwardRef<UnifiedPlayerRef, UnifiedPlayerProps>(
     const audioMapRef = useRef<Map<number, AudioTrack>>(new Map());
     const subMapRef = useRef<Map<number, SubtitleTrack>>(new Map());
     const extSubMapRef = useRef<Map<number, PluginSubtitle>>(new Map());
+    const hlsAudioHintsRef = useRef<{ name: string; lang?: string }[]>([]);
     const extSubCacheRef = useRef<Map<string, SubtitleCue[]>>(new Map());
     const activeExtSubIdRef = useRef<number | null>(null);
     const activeExtCuesRef = useRef<SubtitleCue[]>([]);
@@ -192,11 +197,22 @@ export const VideoPlayer = forwardRef<UnifiedPlayerRef, UnifiedPlayerProps>(
                   t.language === currentAudio.language &&
                   t.label === currentAudio.label))
           );
+          const hint = hlsAudioHintsRef.current[idx];
+          const prettyTitle =
+            formatLanguageName(t.name) ||
+            formatLanguageName(t.label) ||
+            formatLanguageName(t.language) ||
+            hint?.name ||
+            `Audio ${id}`;
+          const cleanLang =
+            t.language && !/^(und|unk)$/i.test(t.language.trim())
+              ? t.language.trim()
+              : hint?.lang || undefined;
           out.push({
             id,
             type: 'audio',
-            title: t.name || t.label || t.language || `Audio #${id}`,
-            lang: t.language || undefined,
+            title: prettyTitle,
+            lang: cleanLang,
             selected,
           });
         });
@@ -212,11 +228,19 @@ export const VideoPlayer = forwardRef<UnifiedPlayerRef, UnifiedPlayerProps>(
                   t.language === currentSub.language &&
                   t.label === currentSub.label))
           );
+          const prettySub =
+            formatLanguageName(t.name) ||
+            formatLanguageName(t.label) ||
+            formatLanguageName(t.language) ||
+            `Subtitle ${idx + 1}`;
           out.push({
             id,
             type: 'sub',
-            title: t.name || t.label || t.language || `Subtitle #${idx + 1}`,
-            lang: t.language || undefined,
+            title: prettySub,
+            lang:
+              t.language && !/^(und|unk)$/i.test(t.language.trim())
+                ? t.language.trim()
+                : undefined,
             selected,
             external: false,
           });
@@ -364,6 +388,34 @@ export const VideoPlayer = forwardRef<UnifiedPlayerRef, UnifiedPlayerProps>(
     useEffect(() => {
       cbRef.current.onTracksChange?.(collectTracks());
     }, [mergedSubtitles, collectTracks]);
+
+    // Parse provider HLS master playlist for friendly Audio names & CC subtitle tracks (Nuvio-style)
+    useEffect(() => {
+      let cancelled = false;
+      hlsAudioHintsRef.current = [];
+      if (!url || detectContentType(url, streamType) !== 'hls') return;
+      (async () => {
+        try {
+          const res = await modflixFetch(url, { headers: headersRef.current });
+          if (!res.ok || cancelled) return;
+          const text = await res.text();
+          if (cancelled || !text.includes('#EXTM3U')) return;
+          const parsed = parseHlsMasterTracks(text, url);
+          hlsAudioHintsRef.current = parsed.audios;
+          if (parsed.subtitles.length > 0) {
+            setExtraSubs((prev) => {
+              const seen = new Set(prev.map((x) => x.url));
+              const add = parsed.subtitles.filter((x) => !seen.has(x.url));
+              return add.length > 0 ? [...prev, ...add] : prev;
+            });
+          }
+          cbRef.current.onTracksChange?.(collectTracks());
+        } catch {}
+      })();
+      return () => {
+        cancelled = true;
+      };
+    }, [url, streamType, headersKey, collectTracks]);
 
     // Replace source smoothly when URL / headers / metadata change
     useEffect(() => {

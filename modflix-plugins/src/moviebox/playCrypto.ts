@@ -46,7 +46,13 @@ function utf8Encode(str: string): Uint8Array {
 
 function utf8Decode(bytes: Uint8Array): string {
   if (typeof TextDecoder !== 'undefined') {
-    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    try {
+      return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    } catch {
+      try {
+        return new TextDecoder('utf-8').decode(bytes);
+      } catch {}
+    }
   }
   let bin = '';
   for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);

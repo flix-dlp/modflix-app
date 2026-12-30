@@ -161,9 +161,18 @@ function createProviderContext(providerId: string) {
           signal: options?.signal || ctrl?.signal,
         });
         const hdrObj: Record<string, string> = {};
-        res.headers.forEach((v, k) => {
-          hdrObj[k] = v;
-        });
+        if (typeof res.headers?.forEach === 'function') {
+          res.headers.forEach((v, k) => {
+            hdrObj[k.toLowerCase()] = v;
+          });
+        }
+        // Explicitly read headers that React Native OkHttp/whatwg-fetch may skip in forEach
+        for (const hName of ['x-user', 'set-cookie', 'content-type', 'location']) {
+          try {
+            const val = res.headers.get(hName);
+            if (val && !hdrObj[hName]) hdrObj[hName] = val;
+          } catch {}
+        }
         let cachedText: string | null = null;
         const textFn = async () => {
           if (cachedText === null) cachedText = await res.text();

@@ -167,6 +167,7 @@ export default function HomeScreen() {
         }
 
         let hasEmitted = false;
+        let firstErrMsg = '';
         const rowResults: (CatalogRow | null)[] = new Array(slice.length).fill(null);
 
         const rowPromises = slice.map(async (cat, idx): Promise<void> => {
@@ -187,8 +188,8 @@ export default function HomeScreen() {
             hasEmitted = true;
             setRows(rowResults.filter((r): r is CatalogRow => r !== null));
             setLoading(false);
-          } catch {
-            // Keep other rows rendering smoothly if one catalog row fails or times out
+          } catch (rowErr: any) {
+            if (!firstErrMsg && rowErr?.message) firstErrMsg = String(rowErr.message);
           }
         });
 
@@ -198,7 +199,11 @@ export default function HomeScreen() {
         const populated = rowResults.filter((r): r is CatalogRow => r !== null);
         setRows(populated);
         if (!hasEmitted && populated.length === 0) {
-          setError(`No titles returned from ${chosen.display_name}. Try switching plugins or retry.`);
+          setError(
+            firstErrMsg
+              ? `${chosen.display_name}: ${firstErrMsg}`
+              : `No titles returned from ${chosen.display_name}. Try switching plugins or retry.`
+          );
         }
       } catch (e: any) {
         if (seq === reqSeqRef.current) {
