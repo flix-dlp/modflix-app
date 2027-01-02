@@ -1,8 +1,8 @@
 {
-  "version": "1.0.5",
-  "versionCode": 6,
+  "version": "1.0.6",
+  "versionCode": 7,
   "force": false,
-  "title": "ModFlix v1.0.5 Update",
-  "changelog": "• AnyFilm-style Built-in Local Engine: zero remote plugins or manifests — Server 1 (MovieBox) & Server 2 (Castle VIP) run directly inside the app\n• Fixed MovieBox Home page: now loads all 11 categorized rows (220 titles: Trending, Cinema, Bollywood, South Indian, Hollywood, Free Now, Indian Drama, Top Anime, K-Dramas, C-Dramas, Western TV) in 1 request\n• Fixed MovieBox Search auth with multi-host failover (h5-api + officialmoviebox) and real error visibility\n• Redesigned Nuvio-style Video Player HUD: clean translucent center controls, minimal quality badge, evenly-spaced bottom action bar (Audio, CC, Speed, Aspect, Episodes, Next, Sound)",
+  "title": "ModFlix v1.0.6 Update",
+  "changelog": "• MovieBox-only built-in engine: removed Castle VIP & unused plugins for a cleaner, faster app\n• Improved MovieBox failover (dynamic Origin/Referer matching on H5_API_BASE) and dynamic year fallback\n• Polished Home UX: floating translucent top bar with MovieBox badge & 1-tap Search, soft hero top scrim, description snippet, Continue Watching count, and clean Top 10 Today\n• Polished Search & Discover: Trending Searches quick chips, clean Category/Genre dropdowns, and working Retry on error\n• Streamlined Details, Player, Library & Settings with cleaner labels and updated website (flix-dlp.github.io/modflix)",
   "downloadUrl": "https://github.com/flix-dlp/modflix/releases/latest"
 }
