@@ -520,6 +520,7 @@ export default function PlayerScreen() {
         sourceCount={availableStreams.length}
         availableStreams={availableStreams}
         activeStreamLink={activeStream.link}
+        activeStreamTag={activeStream.tag}
         nextEpisodeLabel={nextEpisode?.title || null}
         showNextPrompt={showNextPrompt}
         nextLoading={nextLoading}
@@ -563,19 +564,31 @@ export default function PlayerScreen() {
         }}
         onChangeVolume={(vol) => {
           const clamped = Math.max(0, Math.min(100, vol));
+          const shouldMute = clamped === 0;
           setVolume(clamped);
-          setMuted(clamped === 0);
+          setMuted(shouldMute);
           playerRef.current?.setVolume(clamped);
+          playerRef.current?.setMuted(shouldMute);
         }}
-        onToggleMute={() => setMuted((m) => !m)}
+        onToggleMute={() => {
+          setMuted((prev) => {
+            const next = !prev;
+            playerRef.current?.setMuted(next);
+            showToast(next ? 'Muted' : 'Sound On');
+            return next;
+          });
+        }}
         onToggleFullscreen={toggleFullscreen}
         onOpenServers={() => setServerModal(true)}
         onSwitchStream={(s) => {
+          const resumeAt = position > 3 ? position : 0;
           setErrorMsg(null);
           setTracks([]);
+          setStartPos(resumeAt);
+          setIsBuffering(true);
           setActiveStream(s);
           bumpActivity();
-          showToast(`Switched: ${s.server}`);
+          showToast(`Switched: ${s.tag || s.quality || 'Stream'}`);
         }}
         onSelectAudioTrack={(id) => {
           playerRef.current?.setAudioTrack(id);
@@ -766,12 +779,15 @@ export default function PlayerScreen() {
                       },
                     ]}
                     onPress={() => {
+                      const resumeAt = position > 3 ? position : 0;
                       setErrorMsg(null);
                       setTracks([]);
+                      setStartPos(resumeAt);
+                      setIsBuffering(true);
                       setActiveStream(s);
                       setServerModal(false);
                       bumpActivity();
-                      showToast(`Switched to ${s.quality || 'stream'}`);
+                      showToast(`Switched: ${s.tag || s.quality || 'stream'}`);
                     }}
                   >
                     <View

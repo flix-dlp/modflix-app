@@ -77,6 +77,7 @@ interface PlayerControlsProps {
   sourceCount?: number;
   availableStreams?: PluginStream[];
   activeStreamLink?: string;
+  activeStreamTag?: string;
   nextEpisodeLabel?: string | null;
   showNextPrompt?: boolean;
   nextLoading?: boolean;
@@ -138,6 +139,7 @@ export function PlayerControls(props: PlayerControlsProps) {
     sourceCount = 0,
     availableStreams = [],
     activeStreamLink,
+    activeStreamTag,
     nextEpisodeLabel,
     showNextPrompt = false,
     nextLoading = false,
@@ -229,13 +231,23 @@ export function PlayerControls(props: PlayerControlsProps) {
     setTracksOpen(true);
   };
 
-  const audioChipLabel = activeAudioTrack
+  const activeAudioLabel = activeAudioTrack
     ? formatTrackChipLabel(activeAudioTrack, 'Audio')
-    : audioTracks.length > 0
-      ? `Audio (${audioTracks.length})`
-      : availableStreams.length > 1
-        ? `Audio (${availableStreams.length})`
-        : 'Audio';
+    : '';
+  const isGenericAudioLabel =
+    !activeAudioLabel || /^(audio\s*\d+|und|unk|unknown|default)$/i.test(activeAudioLabel);
+  const audioChipLabel =
+    audioTracks.length > 1 && !isGenericAudioLabel
+      ? activeAudioLabel
+      : activeStreamTag && activeStreamTag.trim()
+        ? activeStreamTag.length > 12
+          ? `${activeStreamTag.slice(0, 11)}…`
+          : activeStreamTag
+        : !isGenericAudioLabel
+          ? activeAudioLabel
+          : availableStreams.length > 1
+            ? `Audio (${availableStreams.length})`
+            : 'Audio';
 
   const setTracksOpen = (open: boolean) => {
     setShowTracksModal(open);
@@ -403,10 +415,15 @@ export function PlayerControls(props: PlayerControlsProps) {
               ) : null}
             </View>
 
-            {mediaInfo?.height ? (
+            {mediaInfo?.height || activeStreamTag ? (
               <View style={styles.metaBadge}>
                 <Text style={styles.metaBadgeText}>
-                  {mediaInfo.height >= 2160 ? '4K' : `${mediaInfo.height}p`}
+                  {[
+                    mediaInfo?.height ? (mediaInfo.height >= 2160 ? '4K' : `${mediaInfo.height}p`) : null,
+                    activeStreamTag ? activeStreamTag.toUpperCase() : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
                 </Text>
               </View>
             ) : null}
@@ -431,7 +448,7 @@ export function PlayerControls(props: PlayerControlsProps) {
               accessibilityLabel="Switch source"
             >
               <Server size={17} color="#FFF" />
-              {sourceCount > 0 ? (
+              {sourceCount > 1 ? (
                 <View style={styles.sourceCountBadge}>
                   <Text style={styles.sourceCountText}>
                     {sourceCount > 99 ? '99+' : sourceCount}
@@ -570,8 +587,16 @@ export function PlayerControls(props: PlayerControlsProps) {
               </View>
             </View>
 
-            {/* Nuvio-style clean bottom action bar */}
-            <View style={styles.nuvioBar}>
+            {/* Clean frosted bottom action dock */}
+            <View
+              style={[
+                styles.nuvioBar,
+                {
+                  backgroundColor: 'rgba(12, 12, 18, 0.56)',
+                  borderColor: 'rgba(255, 255, 255, 0.12)',
+                },
+              ]}
+            >
               <Pressable
                 style={({ pressed }) => [styles.nuvioAction, pressed && { opacity: 0.65 }]}
                 onPress={() => {
@@ -1021,7 +1046,12 @@ export function PlayerControls(props: PlayerControlsProps) {
                                 {s.server}
                               </Text>
                               <Text style={{ color: theme.textMuted, fontSize: 11, fontWeight: '500' }}>
-                                {s.providerName} · {s.type === 'm3u8' ? 'HLS' : s.type.toUpperCase()}
+                                {[
+                                  s.tag ? s.tag.toUpperCase() : null,
+                                  s.type === 'm3u8' ? 'HLS' : s.type.toUpperCase(),
+                                ]
+                                  .filter(Boolean)
+                                  .join(' · ')}
                               </Text>
                             </View>
                             {isActive ? (
@@ -1321,9 +1351,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-around',
-    paddingTop: 4,
-    paddingBottom: 2,
+    paddingVertical: 7,
+    paddingHorizontal: 10,
+    borderRadius: radius.pill,
+    borderWidth: 1,
     gap: 4,
+    ...(Platform.OS === 'web'
+      ? ({ backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)' } as any)
+      : null),
   },
   nuvioAction: {
     alignItems: 'center',

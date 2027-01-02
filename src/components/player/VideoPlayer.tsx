@@ -150,6 +150,9 @@ export const VideoPlayer = forwardRef<UnifiedPlayerRef, UnifiedPlayerProps>(
       onEnd,
       startPosition,
       paused,
+      speed,
+      volume,
+      muted,
     });
     cbRef.current = {
       onStateChange,
@@ -160,6 +163,9 @@ export const VideoPlayer = forwardRef<UnifiedPlayerRef, UnifiedPlayerProps>(
       onEnd,
       startPosition,
       paused,
+      speed,
+      volume,
+      muted,
     };
 
     const player = useVideoPlayer(initialSourceRef.current, (p) => {
@@ -187,16 +193,19 @@ export const VideoPlayer = forwardRef<UnifiedPlayerRef, UnifiedPlayerProps>(
         const out: PlayerTrack[] = [];
 
         const currentAudio = player.audioTrack;
-        (player.availableAudioTracks || []).forEach((t, idx) => {
+        const availAudio = player.availableAudioTracks || [];
+        let matchedAudio = false;
+        availAudio.forEach((t, idx) => {
           const id = idx + 1;
           audioMap.set(id, t);
-          const selected = Boolean(
+          const isMatch = Boolean(
             currentAudio &&
               ((t.id && currentAudio.id && t.id === currentAudio.id) ||
                 (!t.id &&
                   t.language === currentAudio.language &&
                   t.label === currentAudio.label))
           );
+          if (isMatch) matchedAudio = true;
           const hint = hlsAudioHintsRef.current[idx];
           const prettyTitle =
             formatLanguageName(t.name) ||
@@ -213,9 +222,13 @@ export const VideoPlayer = forwardRef<UnifiedPlayerRef, UnifiedPlayerProps>(
             type: 'audio',
             title: prettyTitle,
             lang: cleanLang,
-            selected,
+            selected: isMatch,
           });
         });
+        if (!matchedAudio && availAudio.length > 0) {
+          const firstAudio = out.find((x) => x.type === 'audio');
+          if (firstAudio) firstAudio.selected = true;
+        }
 
         const currentSub = activeExtSubIdRef.current === null ? player.subtitleTrack : null;
         (player.availableSubtitleTracks || []).forEach((t, idx) => {
@@ -347,6 +360,11 @@ export const VideoPlayer = forwardRef<UnifiedPlayerRef, UnifiedPlayerProps>(
         player.addListener('sourceLoad', ({ duration, availableVideoTracks }) => {
           const size = player.videoTrack?.size || availableVideoTracks?.[0]?.size;
           const dur = Number.isFinite(duration) ? duration : 0;
+          // Re-apply audio & speed state after source replace so sound never drops/resets
+          player.playbackRate = cbRef.current.speed;
+          player.volume = Math.max(0, Math.min(1, cbRef.current.volume / 100));
+          player.muted = cbRef.current.muted;
+
           cbRef.current.onLoad?.(dur, size?.width || undefined, size?.height || undefined);
           cbRef.current.onTracksChange?.(collectTracks());
 
@@ -490,7 +508,13 @@ export const VideoPlayer = forwardRef<UnifiedPlayerRef, UnifiedPlayerProps>(
       },
       setAudioTrack: (id) => {
         const track = audioMapRef.current.get(id) || null;
-        if (track) player.audioTrack = track;
+        if (track) {
+          player.audioTrack = track;
+          // Keep audio active & ensure track list reflects change immediately
+          player.muted = cbRef.current.muted;
+          player.volume = Math.max(0, Math.min(1, cbRef.current.volume / 100));
+          cbRef.current.onTracksChange?.(collectTracks());
+        }
       },
       setSubtitleTrack: (id) => {
         subLoadSeqRef.current++;
