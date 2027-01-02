@@ -1,8 +1,8 @@
 {
-  "version": "1.0.7",
-  "versionCode": 8,
+  "version": "1.0.8",
+  "versionCode": 9,
   "force": false,
-  "title": "ModFlix v1.0.7 Update",
-  "changelog": "• Fixed Details page reliability: robust link parsing, subjectId fallback, explicit retryable error handling, and always-visible Back button while loading\n• Fixed Cast & Crew photos and roles on Details (now properly reads MovieBox stars)\n• True Immersive Fullscreen Player: hides Android status bar (time, notifications, battery) and navigation bar (back/home/recents) over the video stream\n• Fixed Player Audio switching: preserves exact timestamp when switching Hindi/Original dubs or quality, re-applies volume/mute/speed on source change, highlights active audio track, and shows real language tag on Audio chip\n• Polished Player UI/UX: frosted pill bottom action dock, combined resolution + language top badge, cleaner dub rows\n• 3x-5x Faster Image Loading: native MovieBox CDN WebP resizing + Cloudflare wsrv.nl fallback + high priority Hero/Details loading",
+  "title": "ModFlix v1.0.8 Update",
+  "changelog": "• Fixed 200-episode limit! Long-running anime & shows (like One Piece 1,180 eps, Naruto, Bleach) now load ALL episodes up to 2,500\n• Smarter Episode Navigation: dynamic 50-episode range pills for 200+ ep shows, reverse-order range labels, exact episode resume matching (fixes E1 vs E105 bug), and auto-jump to your current episode range\n• Smooth Virtualized Episodes Drawer inside Player (FlatList) for instant scrolling on 1,000+ episode shows\n• Includes all v1.0.7 fixes: true immersive fullscreen player, fixed Details & Cast, audio timestamp preservation, and 3x-5x faster WebP images",
   "downloadUrl": "https://github.com/flix-dlp/modflix/releases/latest"
 }

@@ -98,7 +98,7 @@ export async function getMeta({
             detailPath: effDetailPath,
             title,
             season: s.se,
-            maxEp: Math.min(s.maxEp, 200),
+            maxEp: Math.min(s.maxEp, 2500),
             dubs,
           }),
         });

@@ -12,7 +12,7 @@ export async function getEpisodes({
   const detailPath = String(parsed.detailPath || '').trim();
   const title = String(parsed.title || 'Episode');
   const season = Number(parsed.season || 1);
-  const maxEp = Math.max(1, Math.min(200, Number(parsed.maxEp || 1)));
+  const maxEp = Math.max(1, Math.min(2500, Number(parsed.maxEp || 1)));
   const dubs = Array.isArray(parsed.dubs) ? parsed.dubs : [];
 
   const out: EpisodeLink[] = [];

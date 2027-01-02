@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ActivityIndicator,
   AppState,
+  FlatList,
   Linking,
   Modal,
   NativeModules,
@@ -883,12 +884,18 @@ export default function PlayerScreen() {
                 <X size={17} color="#FFF" />
               </Pressable>
             </View>
-            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-              {episodesList.map((ep, idx) => {
+            <FlatList
+              data={episodesList}
+              keyExtractor={(ep, idx) => `${idx}-${ep.episodeNumber || idx}-${ep.link.slice(0, 12)}`}
+              showsVerticalScrollIndicator={false}
+              initialNumToRender={16}
+              maxToRenderPerBatch={20}
+              windowSize={7}
+              contentContainerStyle={{ gap: 8, paddingBottom: 8 }}
+              renderItem={({ item: ep, index: idx }) => {
                 const isCurrent = idx === currentEpIdx;
                 return (
                   <Pressable
-                    key={`${idx}-${ep.title}-${ep.link.slice(0, 12)}`}
                     style={[
                       styles.epDrawerRow,
                       {
@@ -925,8 +932,8 @@ export default function PlayerScreen() {
                     ) : null}
                   </Pressable>
                 );
-              })}
-            </ScrollView>
+              }}
+            />
           </Pressable>
         </Pressable>
       </Modal>

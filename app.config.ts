@@ -3,7 +3,7 @@ import type { ExpoConfig } from 'expo/config';
 const config: ExpoConfig = {
   name: 'ModFlix',
   slug: 'modflix',
-  version: '1.0.7',
+  version: '1.0.8',
   scheme: 'modflix',
   orientation: 'default',
   userInterfaceStyle: 'dark',
@@ -11,7 +11,7 @@ const config: ExpoConfig = {
   icon: './assets/icon.png',
   android: {
     package: 'com.flixdlp.modflix',
-    versionCode: 8,
+    versionCode: 9,
     adaptiveIcon: {
       foregroundImage: './assets/adaptive-icon.png',
       backgroundColor: '#000000',

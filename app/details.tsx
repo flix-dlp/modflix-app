@@ -381,25 +381,24 @@ export default function DetailsScreen() {
     return sortDesc ? [...base].reverse() : base;
   }, [activeEpisodes, epQuery, sortDesc]);
 
-  const totalChunks = Math.ceil(filteredEpisodes.length / CHUNK_SIZE);
+  const chunkSize = filteredEpisodes.length > 200 ? 50 : CHUNK_SIZE;
+  const totalChunks = Math.ceil(filteredEpisodes.length / chunkSize);
   const safeChunkIdx = Math.min(chunkIdx, Math.max(0, totalChunks - 1));
   const chunkedEpisodes = useMemo(() => {
-    if (epQuery.trim() || filteredEpisodes.length <= CHUNK_SIZE) return filteredEpisodes;
-    const start = safeChunkIdx * CHUNK_SIZE;
-    return filteredEpisodes.slice(start, start + CHUNK_SIZE);
-  }, [filteredEpisodes, safeChunkIdx, epQuery]);
+    if (epQuery.trim() || filteredEpisodes.length <= chunkSize) return filteredEpisodes;
+    const start = safeChunkIdx * chunkSize;
+    return filteredEpisodes.slice(start, start + chunkSize);
+  }, [filteredEpisodes, safeChunkIdx, epQuery, chunkSize]);
 
   // Smart primary Play target: resume saved progress OR first unwatched episode
   const targetEp = useMemo<UnifiedEpisode | null>(() => {
     if (mediaType === 'movie') return null;
     if (!activeEpisodes.length) return null;
     if (savedProgress?.episodeTitle) {
-      const m = activeEpisodes.find(
-        (e) =>
-          savedProgress.episodeTitle!.includes(`E${e.episode}`) ||
-          savedProgress.episodeTitle!.includes(`E${String(e.episode).padStart(2, '0')}`) ||
-          savedProgress.episodeTitle === e.title
-      );
+      const m = activeEpisodes.find((e) => {
+        const re = new RegExp(`(?:\\bE|episode\\s*)0*${e.episode}\\b`, 'i');
+        return re.test(savedProgress.episodeTitle!) || savedProgress.episodeTitle === e.title;
+      });
       if (m) return m;
     }
     const nextUnwatched = activeEpisodes.find(
@@ -407,6 +406,20 @@ export default function DetailsScreen() {
     );
     return nextUnwatched || activeEpisodes[0];
   }, [mediaType, activeEpisodes, savedProgress, watchedKeys, watchKey]);
+
+  // Auto-jump chunk pill to target resume/next episode for long shows (e.g. One Piece Ep 1050+)
+  const autoChunkKeyRef = useRef<string>('');
+  useEffect(() => {
+    if (!activeEpisodes.length || !targetEp || sortDesc || epQuery.trim()) return;
+    const key = `${watchKey}:${groupIdx}:${activeEpisodes.length}`;
+    if (autoChunkKeyRef.current === key) return;
+    autoChunkKeyRef.current = key;
+    const idx = activeEpisodes.findIndex((e) => e.episode === targetEp.episode);
+    if (idx >= 0) {
+      const cs = activeEpisodes.length > 200 ? 50 : CHUNK_SIZE;
+      setChunkIdx(Math.floor(idx / cs));
+    }
+  }, [activeEpisodes, targetEp, sortDesc, epQuery, watchKey, groupIdx]);
 
   const openStreamResolver = useCallback(
     async (opts: {
@@ -754,8 +767,10 @@ export default function DetailsScreen() {
       const label = `S${String(targetEp.season).padStart(2, '0')}E${String(targetEp.episode).padStart(2, '0')} · ${targetEp.title}`;
       const isResumeTarget = Boolean(
         savedProgress?.episodeTitle &&
-          (savedProgress.episodeTitle.includes(`E${targetEp.episode}`) ||
-            savedProgress.episodeTitle.includes(`E${String(targetEp.episode).padStart(2, '0')}`))
+          (new RegExp(`(?:\\bE|episode\\s*)0*${targetEp.episode}\\b`, 'i').test(
+            savedProgress.episodeTitle
+          ) ||
+            savedProgress.episodeTitle === targetEp.title)
       );
       instantPlay({
         loadingKey: 'primary',
@@ -1331,7 +1346,7 @@ export default function DetailsScreen() {
                         <List size={16} color="rgba(255,255,255,0.82)" />
                       )}
                     </Pressable>
-                    {filteredEpisodes.length > CHUNK_SIZE || episodeLayout === 'carousel' ? (
+                    {filteredEpisodes.length > chunkSize || episodeLayout === 'carousel' ? (
                       <Pressable hitSlop={6} onPress={() => setSeeAllExpanded((v) => !v)}>
                         <Text style={[styles.seeAllText, { color: theme.textSecondary }]}>
                           {seeAllExpanded ? 'Less' : 'All'}
@@ -1354,7 +1369,7 @@ export default function DetailsScreen() {
                       value={epQuery}
                       onChangeText={setEpQuery}
                       autoFocus
-                      placeholder="Filter episodes…"
+                      placeholder="Jump to episode # (e.g. 1071)…"
                       placeholderTextColor={theme.textSubtle}
                       autoCapitalize="none"
                       autoCorrect={false}
@@ -1378,8 +1393,10 @@ export default function DetailsScreen() {
                     contentContainerStyle={styles.chunkRail}
                   >
                     {Array.from({ length: totalChunks }).map((_, ci) => {
-                      const start = ci * CHUNK_SIZE + 1;
-                      const end = Math.min(filteredEpisodes.length, (ci + 1) * CHUNK_SIZE);
+                      const sliceStart = ci * chunkSize;
+                      const sliceEnd = Math.min(filteredEpisodes.length - 1, (ci + 1) * chunkSize - 1);
+                      const firstEpNum = filteredEpisodes[sliceStart]?.episode ?? sliceStart + 1;
+                      const lastEpNum = filteredEpisodes[sliceEnd]?.episode ?? sliceEnd + 1;
                       const active = ci === safeChunkIdx;
                       return (
                         <Pressable
@@ -1399,7 +1416,7 @@ export default function DetailsScreen() {
                               { color: active ? theme.accentFg : theme.textMuted },
                             ]}
                           >
-                            {start}–{end}
+                            {firstEpNum}–{lastEpNum}
                           </Text>
                         </Pressable>
                       );
@@ -1453,6 +1470,7 @@ export default function DetailsScreen() {
                             <View style={[styles.vertThumbWrap, { backgroundColor: theme.card }]}>
                               <SmartImage
                                 uri={ep.thumbnail!}
+                                maxWidth={300}
                                 style={styles.fillImg}
                                 contentFit="cover"
                               />

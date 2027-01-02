@@ -9,14 +9,14 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/flix-dlp/modflix/releases/latest/download/app-release.apk"><img src="https://img.shields.io/badge/Download_APK-v1.0.7-E50914.svg?style=for-the-badge&logo=android&logoColor=white" alt="Download ModFlix APK" /></a>
+  <a href="https://github.com/flix-dlp/modflix/releases/latest/download/app-release.apk"><img src="https://img.shields.io/badge/Download_APK-v1.0.8-E50914.svg?style=for-the-badge&logo=android&logoColor=white" alt="Download ModFlix APK" /></a>
   <a href="https://flix-dlp.github.io/modflix/"><img src="https://img.shields.io/badge/Official_Website-ModFlix-1E88E5.svg?style=for-the-badge&logo=googlechrome&logoColor=white" alt="ModFlix Website" /></a>
   <a href="https://t.me/modflixOfficial"><img src="https://img.shields.io/badge/Telegram-@modflixOfficial-26A5E4.svg?style=for-the-badge&logo=telegram&logoColor=white" alt="Join ModFlix Telegram" /></a>
   <img src="https://img.shields.io/badge/Engine-Built--in_Local_Servers-7C3AED.svg?style=for-the-badge&logo=android&logoColor=white" alt="Built-in Local Servers" />
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-v1.0.7-E50914.svg?style=for-the-badge&logo=android&logoColor=white" alt="Version v1.0.5" />
+  <img src="https://img.shields.io/badge/Version-v1.0.8-E50914.svg?style=for-the-badge&logo=android&logoColor=white" alt="Version v1.0.5" />
   <img src="https://img.shields.io/badge/Expo-57-000020.svg?style=for-the-badge&logo=expo&logoColor=white" alt="Expo 57" />
   <img src="https://img.shields.io/badge/React_Native-0.86-61DAFB.svg?style=for-the-badge&logo=react&logoColor=black" alt="React Native 0.86" />
   <img src="https://img.shields.io/badge/TypeScript-5.9-3178C6.svg?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript 5.9" />
@@ -89,14 +89,14 @@
 
 ## 🚀 Setup & Installation
 
-### Android APK (`v1.0.7` · `arm64-v8a`)
+### Android APK (`v1.0.8` · `arm64-v8a`)
 1. Download directly: **[app-release.apk](https://github.com/flix-dlp/modflix/releases/latest/download/app-release.apk)** — or visit **[GitHub Releases](https://github.com/flix-dlp/modflix/releases/latest)** / **[@modflixOfficial](https://t.me/modflixOfficial)**.
 2. Enable *"Install from unknown sources"* in your Android settings if prompted.
 3. Install, open **ModFlix**, and start streaming.
 
 | Field | Value |
 | :--- | :--- |
-| **Version** | `1.0.7` (`versionCode: 8`) |
+| **Version** | `1.0.8` (`versionCode: 9`) |
 | **Package ID** | `com.flixdlp.modflix` |
 | **Architecture** | `arm64-v8a` (Android 7.0+ / API 24–36) |
 | **Signature** | Verified · APK Signature Scheme v2 (`CN=Android Debug` — in-place upgrade over `v1.0.0`–`v1.0.4`) |
