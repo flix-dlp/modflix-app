@@ -166,10 +166,12 @@ export function extractBackdrop(subj: any): string {
 }
 
 function isUnauthorized(status: number, bodyText: string, json: any): boolean {
-  if (status === 401) return true;
+  if (status === 401 || status === 403) return true;
   const code = Number(json?.code);
-  if (code === 401 || code === 441) return true;
-  return /JWT token has expired/i.test(bodyText || String(json?.message || ''));
+  if (code === 401 || code === 403 || code === 440 || code === 441) return true;
+  return /JWT token has expired|invalid token|token.*expired|unauthorized/i.test(
+    bodyText || String(json?.message || '')
+  );
 }
 
 export async function fetchH5Bearer(
@@ -376,8 +378,9 @@ export async function h5ApiJson(
         });
         const text = await res.text();
         const json = parseJsonSafe(text);
-        if (attempt === 0 && (isUnauthorized(res.status, text, json) || /invalid token/i.test(text))) {
+        if (attempt === 0 && isUnauthorized(res.status, text, json)) {
           h5BearerCache = null;
+          h5HomeJsonCache = null;
           bearer = await fetchH5Bearer(providerContext, options.signal, true);
           if (!bearer) {
             errs.push(lastH5Error || 'Token refresh failed');

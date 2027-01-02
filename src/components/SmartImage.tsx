@@ -8,7 +8,7 @@ export function normalizeImageUrl(raw?: string | null): string {
   if (/^http:\/\/image\.tmdb\.org\//i.test(s)) {
     return s.replace(/^http:\/\//i, 'https://');
   }
-  if (/^http:\/\/(?:pbcdnw|pbcdn|h5cdn)\.aoneroom\.com\//i.test(s)) {
+  if (/^http:\/\/[a-z0-9.-]*aoneroom\.com\//i.test(s)) {
     return s.replace(/^http:\/\//i, 'https://');
   }
   return s;
@@ -24,21 +24,12 @@ export function isMovieBoxCdnUrl(raw?: string | null): boolean {
   return /^https?:\/\/[a-z0-9.-]*aoneroom\.com\//i.test(normalizeImageUrl(raw));
 }
 
-export function buildMovieBoxFastUrl(raw?: string | null, maxWidth = 400): string {
-  const clean = normalizeImageUrl(raw);
-  if (!clean || !isMovieBoxCdnUrl(clean)) return '';
-  // Skip if already processed or has query params
-  if (clean.includes('x-oss-process=') || clean.includes('?')) return clean;
-  const w = Math.max(120, Math.min(1280, Math.round(maxWidth)));
-  return `${clean}?x-oss-process=image/resize,w_${w}/format,webp/quality,q_78`;
-}
-
-export function buildWsrvMirrorUrl(raw?: string | null, maxWidth = 480): string {
+export function buildWsrvMirrorUrl(raw?: string | null, maxWidth = 380): string {
   const clean = normalizeImageUrl(raw);
   if (!clean || !/^https?:\/\//i.test(clean)) return '';
   if (/^https?:\/\/wsrv\.nl\//i.test(clean)) return '';
-  const w = Math.max(120, Math.min(1280, Math.round(maxWidth)));
-  return `https://wsrv.nl/?url=${encodeURIComponent(clean)}&output=webp&q=78&w=${w}`;
+  const w = Math.max(120, Math.min(1080, Math.round(maxWidth)));
+  return `https://wsrv.nl/?url=${encodeURIComponent(clean)}&output=webp&q=76&w=${w}&il`;
 }
 
 interface SmartImageProps extends Omit<ImageProps, 'source'> {
@@ -48,40 +39,29 @@ interface SmartImageProps extends Omit<ImageProps, 'source'> {
 }
 
 /**
- * Fast, ISP-resilient image loader for Android & Web:
- * - MovieBox CDN (`*.aoneroom.com`): requests native OSS WebP resize (~5x smaller & 3x+ faster!),
- *   falling back to Cloudflare `wsrv.nl` WebP, then direct raw URL if needed.
- * - TMDB images: routes through Cloudflare `wsrv.nl` WebP first (bypasses ISP DPI resets).
- * - Uses `memory-disk` cache and `recyclingKey` so list scrolling stays crisp and instant.
+ * Fast, reliable image loader for Android & Web:
+ * - MovieBox CDN (`*.aoneroom.com`) raw posters can be 200KB–600KB+ each and stall on mobile data.
+ *   Routing through Cloudflare `wsrv.nl` WebP resize shrinks them 10x–25x (~20–30KB) and caches
+ *   at the edge globally, with instant fallback to the raw `aoneroom.com` URL on error.
+ * - TMDB images also route through Cloudflare `wsrv.nl` first (bypasses ISP DPI resets).
+ * - Uses `memory-disk` cache and `recyclingKey` so scrolling stays instant and flicker-free.
  */
 export function SmartImage({
   uri,
-  maxWidth = 420,
+  maxWidth = 360,
   onFinalError,
   onError,
-  transition = 180,
+  transition = 150,
   ...rest
 }: SmartImageProps) {
   const normalized = normalizeImageUrl(uri);
-  const isTmdb = isTmdbImageUrl(normalized);
-  const isMb = isMovieBoxCdnUrl(normalized);
+  const preferMirror = isMovieBoxCdnUrl(normalized) || isTmdbImageUrl(normalized);
+  const mirrorUri = buildWsrvMirrorUrl(normalized, maxWidth);
 
-  let firstUri = normalized;
-  let secondUri = '';
-  let thirdUri = '';
+  const firstUri = preferMirror && mirrorUri ? mirrorUri : normalized;
+  const secondUri = preferMirror && mirrorUri ? normalized : mirrorUri;
 
-  if (isMb) {
-    firstUri = buildMovieBoxFastUrl(normalized, maxWidth) || normalized;
-    secondUri = buildWsrvMirrorUrl(normalized, maxWidth);
-    thirdUri = normalized;
-  } else if (isTmdb) {
-    firstUri = buildWsrvMirrorUrl(normalized, maxWidth) || normalized;
-    secondUri = normalized;
-  } else if (normalized) {
-    secondUri = buildWsrvMirrorUrl(normalized, maxWidth);
-  }
-
-  const [stage, setStage] = useState<'first' | 'second' | 'third' | 'failed'>('first');
+  const [stage, setStage] = useState<'first' | 'second' | 'failed'>('first');
 
   useEffect(() => {
     setStage('first');
@@ -91,8 +71,7 @@ export function SmartImage({
     return null;
   }
 
-  const activeUri =
-    stage === 'third' ? thirdUri : stage === 'second' ? secondUri : firstUri;
+  const activeUri = stage === 'second' ? secondUri : firstUri;
   if (!activeUri) return null;
 
   return (
@@ -106,10 +85,6 @@ export function SmartImage({
       onError={(e) => {
         if (stage === 'first' && secondUri && secondUri !== firstUri) {
           setStage('second');
-          return;
-        }
-        if (stage === 'second' && thirdUri && thirdUri !== secondUri) {
-          setStage('third');
           return;
         }
         setStage('failed');

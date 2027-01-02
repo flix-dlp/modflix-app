@@ -479,29 +479,45 @@ export const VideoPlayer = forwardRef<UnifiedPlayerRef, UnifiedPlayerProps>(
 
     useImperativeHandle(ref, () => ({
       play: () => {
-        player.play();
+        try {
+          player.play();
+        } catch {}
       },
       pause: () => {
-        player.pause();
+        try {
+          player.pause();
+        } catch {}
       },
       togglePlay: () => {
-        if (player.playing) player.pause();
-        else player.play();
+        try {
+          if (player.playing) player.pause();
+          else player.play();
+        } catch {}
       },
       seekTo: (seconds) => {
-        player.currentTime = Math.max(0, seconds);
+        try {
+          player.currentTime = Math.max(0, seconds);
+        } catch {}
       },
       seekBy: (delta) => {
-        player.seekBy(delta);
+        try {
+          player.seekBy(delta);
+        } catch {}
       },
       setSpeed: (rate) => {
-        player.playbackRate = rate;
+        try {
+          player.playbackRate = rate;
+        } catch {}
       },
       setVolume: (vol) => {
-        player.volume = Math.max(0, Math.min(1, vol / 100));
+        try {
+          player.volume = Math.max(0, Math.min(1, vol / 100));
+        } catch {}
       },
       setMuted: (m) => {
-        player.muted = m;
+        try {
+          player.muted = m;
+        } catch {}
       },
       setResizeMode: (mode: VideoResizeMode) => {
         setActiveResizeMode(mode);
@@ -587,7 +603,7 @@ export const VideoPlayer = forwardRef<UnifiedPlayerRef, UnifiedPlayerProps>(
           player={player}
           nativeControls={false}
           contentFit={activeResizeMode}
-          surfaceType="surfaceView"
+          surfaceType="textureView"
           allowsPictureInPicture
           startsPictureInPictureAutomatically={false}
           useExoShutter={false}

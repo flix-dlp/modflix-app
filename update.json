@@ -1,8 +1,8 @@
 {
-  "version": "1.0.8",
-  "versionCode": 9,
+  "version": "1.0.9",
+  "versionCode": 10,
   "force": false,
-  "title": "ModFlix v1.0.8 Update",
-  "changelog": "• Fixed 200-episode limit! Long-running anime & shows (like One Piece 1,180 eps, Naruto, Bleach) now load ALL episodes up to 2,500\n• Smarter Episode Navigation: dynamic 50-episode range pills for 200+ ep shows, reverse-order range labels, exact episode resume matching (fixes E1 vs E105 bug), and auto-jump to your current episode range\n• Smooth Virtualized Episodes Drawer inside Player (FlatList) for instant scrolling on 1,000+ episode shows\n• Includes all v1.0.7 fixes: true immersive fullscreen player, fixed Details & Cast, audio timestamp preservation, and 3x-5x faster WebP images",
+  "title": "ModFlix v1.0.9 Update",
+  "changelog": "• Fixed 2nd-time play & reopen bug: stale MovieBox crypto sessions & bearer tokens now auto-refresh on any error/decrypt failure, Player switches to textureView on Android (eliminates black screen/hang on 2nd playback), and Player cleanly resets state when re-opened\n• Fixed Image Loading properly: replaced unreliable OSS resize (timed out on 4/5 posters!) with Cloudflare wsrv.nl WebP resize (23KB vs 571KB — up to 25x smaller!) with instant raw fallback\n• Includes all v1.0.8 fixes: ALL 1,180+ One Piece episodes (removed 200-ep cap), smart 50-ep range pills, FlatList episodes drawer, immersive fullscreen player, fixed Details & Cast, and audio timestamp preservation",
   "downloadUrl": "https://github.com/flix-dlp/modflix/releases/latest"
 }

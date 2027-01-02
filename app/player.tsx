@@ -71,16 +71,36 @@ export default function PlayerScreen() {
   );
   const [currentEpLabel, setCurrentEpLabel] = useState<string | undefined>(payload?.episodeTitle);
 
-  // Keep Sources list synced live while streams finish loading
+  // Sync cleanly when Player route is re-opened with a new stream (fixes 2nd-play stale state)
+  const payloadKeyRef = useRef<string>(
+    `${payload?.metaLink || ''}|${payload?.stream?.link || ''}|${payload?.episodeTitle || ''}`
+  );
   useEffect(() => {
-    if (
+    const nextKey = `${payload?.metaLink || ''}|${payload?.stream?.link || ''}|${payload?.episodeTitle || ''}`;
+    if (payload && nextKey !== payloadKeyRef.current) {
+      payloadKeyRef.current = nextKey;
+      setActiveStream(payload.stream);
+      setAvailableStreams(payload.allStreams || []);
+      setCurrentEpIdx(typeof payload.currentEpisodeIndex === 'number' ? payload.currentEpisodeIndex : -1);
+      setCurrentEpLabel(payload.episodeTitle);
+      setStartPos(payload.startPosition || 0);
+      setPosition(payload.startPosition || 0);
+      setDuration(0);
+      setBufferedPosition(0);
+      setEnded(false);
+      setIsBuffering(true);
+      setErrorMsg(null);
+      setTracks([]);
+      setControlsVisible(true);
+      setActivityTick((n) => n + 1);
+    } else if (
       payload?.allStreams &&
       payload.allStreams.length > availableStreams.length &&
       payload.episodeTitle === currentEpLabel
     ) {
       setAvailableStreams(payload.allStreams);
     }
-  }, [payload?.allStreams, payload?.episodeTitle, currentEpLabel, availableStreams.length]);
+  }, [payload, currentEpLabel, availableStreams.length]);
   const [startPos, setStartPos] = useState<number>(payload?.startPosition || 0);
 
   const [controlsVisible, setControlsVisible] = useState(true);

@@ -1002,7 +1002,10 @@ export async function fetchPlayV2(
     });
 
     const body = parseJsonSafe(await res.text());
-    if (attempt === 0 && RETRY_REASONS.has(body?.reason || body?.message || '')) {
+    if (
+      attempt === 0 &&
+      (!res.ok || body?.code !== 0 || RETRY_REASONS.has(body?.reason || body?.message || ''))
+    ) {
       sessionCache.delete(apiBase);
       continue;
     }
@@ -1012,24 +1015,32 @@ export async function fetchPlayV2(
 
     const enc = body.data;
     if (enc?.iv && enc?.ciphertext) {
-      const iv = b64uDecode(enc.iv);
-      const ct = b64uDecode(enc.ciphertext);
-      const aad = utf8Encode(JSON.stringify([PLAY_V2_VERSION, session.kid, session.site, requestId]));
-      let plain: Uint8Array;
-      const decSubtle = getWebCrypto()?.subtle;
-      if (session.subtleAesKey && subtleVerified && decSubtle) {
-        const decBuf = await decSubtle.decrypt(
-          { name: 'AES-GCM', iv: new Uint8Array(iv), additionalData: new Uint8Array(aad), tagLength: 128 },
-          session.subtleAesKey,
-          new Uint8Array(ct)
-        );
-        plain = new Uint8Array(decBuf);
-      } else if (session.aesKeyBytes) {
-        plain = aes256GcmDecryptJs(session.aesKeyBytes, iv, aad, ct);
-      } else {
+      try {
+        const iv = b64uDecode(enc.iv);
+        const ct = b64uDecode(enc.ciphertext);
+        const aad = utf8Encode(JSON.stringify([PLAY_V2_VERSION, session.kid, session.site, requestId]));
+        let plain: Uint8Array;
+        const decSubtle = getWebCrypto()?.subtle;
+        if (session.subtleAesKey && subtleVerified && decSubtle) {
+          const decBuf = await decSubtle.decrypt(
+            { name: 'AES-GCM', iv: new Uint8Array(iv), additionalData: new Uint8Array(aad), tagLength: 128 },
+            session.subtleAesKey,
+            new Uint8Array(ct)
+          );
+          plain = new Uint8Array(decBuf);
+        } else if (session.aesKeyBytes) {
+          plain = aes256GcmDecryptJs(session.aesKeyBytes, iv, aad, ct);
+        } else {
+          return { status: 500, data: null };
+        }
+        return { status: res.status, data: { ...body, data: JSON.parse(utf8Decode(plain)) } };
+      } catch {
+        if (attempt === 0) {
+          sessionCache.delete(apiBase);
+          continue;
+        }
         return { status: 500, data: null };
       }
-      return { status: res.status, data: { ...body, data: JSON.parse(utf8Decode(plain)) } };
     }
     return { status: res.status, data: body };
   }

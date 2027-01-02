@@ -225,6 +225,8 @@ export default function DetailsScreen() {
     return () => {
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
       resolveAbortRef.current?.abort();
+      instantAbortRef.current?.abort();
+      setInstantLoadingKey(null);
     };
   }, []);
 
