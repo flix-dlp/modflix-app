@@ -79,7 +79,7 @@ const config: ExpoConfig = {
     defaultPluginSource: 'bundled',
     defaultManifestUrl: 'local://modflix-servers',
     updateCheckUrl:
-      'https://raw.githubusercontent.com/flix-dlp/modflix-app/main/update.json',
+      'https://raw.githubusercontent.com/flix-dlp/modflix/main/update.json',
     localProxyUrl: 'http://localhost:3002',
   },
 };

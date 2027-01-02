@@ -59,7 +59,7 @@ const DEFAULT_PLAYER_PREFS: PlayerPrefs = {
   autoSkipIntro: false,
 };
 
-const ALLOWED_BUNDLED_IDS = new Set(['moviebox', 'castle']);
+const MOVIEBOX_PROVIDER_ID = 'moviebox';
 
 interface AppState {
   pluginSource: PluginSourceMode;
@@ -142,6 +142,7 @@ export const useAppStore = create<AppState>()(
 
       toggleProvider: (id) =>
         set((state) => {
+          if (id === MOVIEBOX_PROVIDER_ID) return state;
           const off = state.disabledProviderIds.includes(id);
           return {
             disabledProviderIds: off
@@ -244,35 +245,24 @@ export const useAppStore = create<AppState>()(
         const persisted = persistedState || {};
         const validWatchlist = Array.isArray(persisted.watchlist)
           ? persisted.watchlist.filter(
-              (w: any) => w && typeof w.provider === 'string' && !w.provider.startsWith('addon:')
+              (w: any) => w && w.provider === 'moviebox'
             )
           : [];
         const validHistory = Array.isArray(persisted.continueWatching)
           ? persisted.continueWatching.filter(
-              (c: any) => c && typeof c.provider === 'string' && !c.provider.startsWith('addon:')
+              (c: any) => c && c.provider === 'moviebox'
             )
           : [];
         const validWatched: Record<string, boolean> = {};
         if (persisted.watchedKeys && typeof persisted.watchedKeys === 'object') {
           for (const [k, v] of Object.entries(persisted.watchedKeys)) {
-            if (v && !k.startsWith('addon:')) validWatched[k] = true;
+            if (v && k.startsWith('moviebox:')) validWatched[k] = true;
           }
         }
         const source: PluginSourceMode = 'bundled';
         const migratedManifestUrl = BUNDLED_MANIFEST_URL;
-        const rawActiveId =
-          typeof persisted.activeProviderId === 'string' && persisted.activeProviderId.trim()
-            ? persisted.activeProviderId.trim()
-            : 'moviebox';
-        const activeProviderId = !ALLOWED_BUNDLED_IDS.has(rawActiveId)
-          ? 'moviebox'
-          : rawActiveId;
-        const rawDisabled = Array.isArray(persisted.disabledProviderIds)
-          ? persisted.disabledProviderIds.filter((x: any) => typeof x === 'string')
-          : [];
-        const safeDisabled = rawDisabled.filter((id: string) => ALLOWED_BUNDLED_IDS.has(id));
-        const disabledProviderIds =
-          safeDisabled.length >= ALLOWED_BUNDLED_IDS.size ? [] : safeDisabled;
+        const activeProviderId = 'moviebox';
+        const disabledProviderIds: string[] = [];
 
         return {
           ...currentState,

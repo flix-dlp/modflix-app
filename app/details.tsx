@@ -144,11 +144,10 @@ interface UnifiedEpisode {
 }
 
 /**
- * Pure Vega Plugin Engine Details Screen:
- * - Metadata, seasons, episodes, cast & crew come directly from the item's Vega plugin.
- * - Zero TMDB, zero Stremio/Cinemeta add-on engine.
- * - Clicking Play resolves exact streams from the item's plugin immediately AND
- *   checks all other enabled Vega plugins in parallel for extra servers/qualities.
+ * MovieBox Details Screen:
+ * - Metadata, seasons, episodes, cast & crew come directly from MovieBox.
+ * - Zero TMDB, zero multi-server clutter.
+ * - Play resolves best MovieBox stream immediately; Download supports multi-thread MP4/HLS.
  */
 export default function DetailsScreen() {
   const router = useRouter();
@@ -269,16 +268,16 @@ export default function DetailsScreen() {
       try {
         const mUrl = getEffectiveManifestUrl();
         const manifest = await loadManifest(mUrl);
-        const found = manifest.find((p) => p.value === providerParam);
+        const found = manifest.find((p) => p.value === 'moviebox') || manifest[0];
         if (!found) {
-          throw new Error(`Server "${providerParam}" not found.`);
+          throw new Error('MovieBox is unavailable right now.');
         }
         const loaded = await fetchPluginMeta(mUrl, found, linkParam);
         if (cancelled) return;
         setPluginEntry(found);
         setMeta(loaded);
       } catch (e: any) {
-        if (!cancelled) setError(e?.message || 'Could not load details from server');
+        if (!cancelled) setError(e?.message || 'Could not load details from MovieBox');
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -494,7 +493,7 @@ export default function DetailsScreen() {
         if (extraTask) await extraTask;
       } catch (e: any) {
         if (!ctrl.signal.aborted) {
-          setResolveErr(e?.message || 'Failed to resolve streams from server');
+          setResolveErr(e?.message || 'Failed to fetch MovieBox streams');
         }
       } finally {
         if (!ctrl.signal.aborted) setResolving(false);
@@ -850,8 +849,7 @@ export default function DetailsScreen() {
     const add = (label: string, val?: string) => {
       if (val && val.trim()) rows.push({ label, value: val.trim() });
     };
-    add('Server', pluginEntry?.display_name || providerParam);
-    rows.push({ label: 'Engine', value: 'Built-in Local Engine' });
+    add('Source', 'MovieBox');
     add('Released', meta?.releaseDate || year);
     add('Runtime', runtime);
     add('Status', status);
@@ -1401,7 +1399,7 @@ export default function DetailsScreen() {
                   <View style={styles.epLoadingWrap}>
                     <ActivityIndicator size="small" color={theme.accent} />
                     <Text style={[styles.epCountSub, { color: theme.textMuted }]}>
-                      Fetching episodes from {pluginEntry?.display_name}…
+                      Loading episodes…
                     </Text>
                   </View>
                 ) : isVerticalMode ? (
@@ -1940,13 +1938,13 @@ export default function DetailsScreen() {
                         { color: downloadMode ? theme.emerald : theme.accentBright },
                       ]}
                     >
-                      {downloadMode ? '1DM DOWNLOADER' : 'AVAILABLE STREAMS'}
+                      {downloadMode ? 'DOWNLOAD' : 'AVAILABLE STREAMS'}
                     </Text>
                   </View>
                   <Text style={[styles.streamLiveMeta, { color: theme.textMuted }]}>
                     {resolving
-                      ? 'Scanning…'
-                      : `${streams.length} ${streams.length === 1 ? 'stream' : 'streams'} · ${activeProvidersCount} ${activeProvidersCount === 1 ? 'server' : 'servers'}`}
+                      ? 'Finding streams…'
+                      : `${streams.length} ${streams.length === 1 ? 'stream' : 'streams'} · MovieBox`}
                   </Text>
                 </View>
                 <Text style={[styles.modalTitle, { color: theme.text, fontSize: 17 }]} numberOfLines={1}>
@@ -2030,13 +2028,13 @@ export default function DetailsScreen() {
                     { color: downloadMode ? '#051B11' : theme.textMuted },
                   ]}
                 >
-                  1DM Download
+                  Download
                 </Text>
               </Pressable>
             </View>
 
-            {/* Tappable Per-Plugin Status & Filter Strip */}
-            {pluginStatuses.length > 0 ? (
+            {/* Tappable Per-Plugin Status & Filter Strip (only shown if multiple sources exist) */}
+            {pluginStatuses.length > 1 ? (
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
@@ -2133,10 +2131,10 @@ export default function DetailsScreen() {
               <View style={styles.threadBar}>
                 <View>
                   <Text style={[styles.threadLabel, { color: theme.emerald }]}>
-                    1DM Multi-Thread
+                    Fast Multi-Thread
                   </Text>
                   <Text style={{ color: 'rgba(255,255,255,0.62)', fontSize: 10.5, fontWeight: '600' }}>
-                    HLS auto-merges to lossless MP4
+                    Resumable download · HLS merges to MP4
                   </Text>
                 </View>
                 <View style={styles.threadPills}>
@@ -2174,7 +2172,8 @@ export default function DetailsScreen() {
               >
                 <Sparkles size={14} color="#000" />
                 <Text style={styles.playBestText}>
-                  Play Best · {(bestStream.quality || 'AUTO').toUpperCase()} · {bestStream.providerName}
+                  Play Best · {(bestStream.quality || 'AUTO').toUpperCase()}
+                  {bestStream.tag ? ` · ${bestStream.tag}` : ''}
                 </Text>
               </Pressable>
             ) : null}
@@ -2214,7 +2213,7 @@ export default function DetailsScreen() {
                 <View style={styles.emptyStreamsWrap}>
                   <ActivityIndicator size="small" color={theme.accent} />
                   <Text style={[styles.emptyStreams, { color: theme.textMuted }]}>
-                    Fetching streams from server…
+                    Finding MovieBox streams…
                   </Text>
                 </View>
               ) : null}
@@ -2225,7 +2224,7 @@ export default function DetailsScreen() {
                   <Text style={[styles.emptyStreams, { color: theme.textMuted }]}>
                     {streams.length > 0
                       ? 'No streams match the selected filter.'
-                      : resolveErr || 'No playable streams found on this server.'}
+                      : resolveErr || 'No playable MovieBox streams found. Try again.'}
                   </Text>
                   <Pressable
                     style={[styles.retryStreamBtn, { backgroundColor: theme.card, borderColor: theme.cardBorderStrong }]}
@@ -2295,11 +2294,6 @@ export default function DetailsScreen() {
                         {s.server}
                       </Text>
                       <View style={styles.streamBadges}>
-                        <View style={styles.sMetaChipNeutral}>
-                          <Text style={[styles.sMetaText, { color: theme.textSecondary }]}>
-                            {s.providerName}
-                          </Text>
-                        </View>
                         {isBest ? (
                           <View style={[styles.sMetaChip, { backgroundColor: theme.goldSoft }]}>
                             <Sparkles size={9.5} color={theme.gold} />

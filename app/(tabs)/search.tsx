@@ -37,7 +37,9 @@ import type {
 import { useAppStore } from '@/store/useAppStore';
 import { radius, rgbaFromHex, useTheme } from '@/theme';
 
-type SheetKind = 'plugin' | 'catalog' | 'genre' | null;
+type SheetKind = 'catalog' | 'genre' | null;
+
+const TRENDING_SEARCHES = ['Avengers', 'Hindi', 'Anime', 'Korean', 'Sci-Fi', 'Action', 'Thriller'];
 
 interface SearchResultItem {
   providerId: string;
@@ -46,9 +48,9 @@ interface SearchResultItem {
 }
 
 /**
- * Built-in Local Engine Search & Discover Screen:
- * - Discover browses catalogs & genres from Server 1 or Server 2.
- * - Search queries enabled servers simultaneously and surfaces real errors if any server fails.
+ * MovieBox Search & Discover Screen:
+ * - Discover browses MovieBox catalogs & genres cleanly.
+ * - Live search queries MovieBox directly with clear error retry states.
  */
 export default function SearchScreen() {
   const router = useRouter();
@@ -63,8 +65,6 @@ export default function SearchScreen() {
   const pluginSource = useAppStore((s) => s.pluginSource);
   const manifestUrl = useAppStore((s) => s.manifestUrl);
   const devProxyUrl = useAppStore((s) => s.devProxyUrl);
-  const activeProviderId = useAppStore((s) => s.activeProviderId);
-  const disabledProviderIds = useAppStore((s) => s.disabledProviderIds);
   const watchlist = useAppStore((s) => s.watchlist);
   const toggleWatchlist = useAppStore((s) => s.toggleWatchlist);
   const recentSearches = useAppStore((s) => s.recentSearches);
@@ -73,8 +73,7 @@ export default function SearchScreen() {
   const clearRecentSearches = useAppStore((s) => s.clearRecentSearches);
   const getEffectiveManifestUrl = useAppStore((s) => s.getEffectiveManifestUrl);
 
-  const [enabledPlugins, setEnabledPlugins] = useState<PluginManifestEntry[]>([]);
-  const [discoverPluginId, setDiscoverPluginId] = useState<string>(activeProviderId);
+  const [movieboxEntry, setMovieboxEntry] = useState<PluginManifestEntry | null>(null);
   const [catalogOptions, setCatalogOptions] = useState<PluginCatalog[]>([]);
   const [genreOptions, setGenreOptions] = useState<PluginCatalog[]>([]);
   const [discoverCatalogFilter, setDiscoverCatalogFilter] = useState<string>('');
@@ -84,7 +83,6 @@ export default function SearchScreen() {
   const [query, setQuery] = useState(typeof params.q === 'string' ? params.q : '');
   const [focused, setFocused] = useState(false);
   const [discoverInFocus, setDiscoverInFocus] = useState(false);
-  const [searchScope, setSearchScope] = useState<string>('all');
 
   const [discoverItems, setDiscoverItems] = useState<PluginPost[]>([]);
   const [discoverLoading, setDiscoverLoading] = useState(false);
@@ -93,9 +91,8 @@ export default function SearchScreen() {
 
   const [results, setResults] = useState<SearchResultItem[]>([]);
   const [searching, setSearching] = useState(false);
-  const [searchStatuses, setSearchStatuses] = useState<
-    { id: string; name: string; state: 'searching' | 'done' | 'error'; count: number; error?: string }[]
-  >([]);
+  const [searchError, setSearchError] = useState<string | null>(null);
+  const [searchRetryTick, setSearchRetryTick] = useState(0);
   const searchAbortRef = useRef<AbortController | null>(null);
 
   const watchlistKeys = useMemo(() => new Set(watchlist.map((w) => w.key)), [watchlist]);
@@ -104,7 +101,7 @@ export default function SearchScreen() {
     if (typeof params.q === 'string' && params.q.trim()) setQuery(params.q.trim());
   }, [params.q]);
 
-  // Load enabled Vega plugins
+  // Load built-in MovieBox source
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -112,29 +109,21 @@ export default function SearchScreen() {
         const mUrl = getEffectiveManifestUrl();
         const manifest = await loadManifest(mUrl);
         if (cancelled) return;
-        const enabled = manifest.filter((p) => !disabledProviderIds.includes(p.value));
-        setEnabledPlugins(enabled);
-        setDiscoverPluginId((prev) =>
-          enabled.some((p) => p.value === prev)
-            ? prev
-            : enabled.find((p) => p.value === activeProviderId)?.value || enabled[0]?.value || ''
-        );
+        const entry = manifest.find((p) => p.value === 'moviebox') || manifest[0] || null;
+        setMovieboxEntry(entry);
       } catch (e: any) {
         if (!cancelled) {
-          setEnabledPlugins([]);
-          setDiscoverError(e?.message || 'Could not load servers');
+          setMovieboxEntry(null);
+          setDiscoverError(e?.message || 'Could not load MovieBox');
         }
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [getEffectiveManifestUrl, disabledProviderIds, activeProviderId, pluginSource, manifestUrl, devProxyUrl]);
+  }, [getEffectiveManifestUrl, pluginSource, manifestUrl, devProxyUrl]);
 
-  const discoverEntry = useMemo(
-    () => enabledPlugins.find((p) => p.value === discoverPluginId) || enabledPlugins[0] || null,
-    [enabledPlugins, discoverPluginId]
-  );
+  const discoverEntry = movieboxEntry;
 
   // Load selected plugin's catalog & genres
   useEffect(() => {
@@ -211,24 +200,20 @@ export default function SearchScreen() {
     refreshTick,
   ]);
 
-  // Live parallel search across ALL enabled Vega plugins
+  // Live search on MovieBox
   useEffect(() => {
     const q = query.trim();
     searchAbortRef.current?.abort();
     if (q.length < 2) {
       setResults([]);
-      setSearchStatuses([]);
+      setSearchError(null);
       setSearching(false);
       return;
     }
 
-    const targets =
-      searchScope === 'all'
-        ? enabledPlugins
-        : enabledPlugins.filter((p) => p.value === searchScope);
-    if (!targets.length) {
+    if (!movieboxEntry) {
       setResults([]);
-      setSearchStatuses([]);
+      setSearchError('MovieBox is unavailable.');
       setSearching(false);
       return;
     }
@@ -236,65 +221,34 @@ export default function SearchScreen() {
     const ctrl = new AbortController();
     searchAbortRef.current = ctrl;
     setSearching(true);
+    setSearchError(null);
     setResults([]);
-    const initialStatuses = targets.map((p) => ({
-      id: p.value,
-      name: p.display_name,
-      state: 'searching' as const,
-      count: 0,
-    }));
-    setSearchStatuses(initialStatuses);
 
     const timer = setTimeout(async () => {
       const mUrl = getEffectiveManifestUrl();
-      const collected: SearchResultItem[] = [];
-      const liveStatuses: {
-        id: string;
-        name: string;
-        state: 'searching' | 'done' | 'error';
-        count: number;
-        error?: string;
-      }[] = [...initialStatuses];
-
-      await Promise.allSettled(
-        targets.map(async (plugin, idx) => {
-          try {
-            const posts = await searchPluginPosts(mUrl, plugin, q, 1, ctrl.signal);
-            if (ctrl.signal.aborted) return;
-            for (const post of posts) {
-              collected.push({
-                providerId: plugin.value,
-                providerName: plugin.display_name,
-                post,
-              });
-            }
-            liveStatuses[idx] = {
-              ...liveStatuses[idx],
-              state: 'done',
-              count: posts.length,
-            };
-          } catch (e: any) {
-            if (ctrl.signal.aborted) return;
-            liveStatuses[idx] = {
-              ...liveStatuses[idx],
-              state: 'error',
-              count: 0,
-              error: e?.message || 'Request failed',
-            };
-          }
-          setResults([...collected]);
-          setSearchStatuses([...liveStatuses]);
-        })
-      );
-
-      if (!ctrl.signal.aborted) setSearching(false);
-    }, 320);
+      try {
+        const posts = await searchPluginPosts(mUrl, movieboxEntry, q, 1, ctrl.signal);
+        if (ctrl.signal.aborted) return;
+        setResults(
+          posts.map((post) => ({
+            providerId: movieboxEntry.value,
+            providerName: movieboxEntry.display_name,
+            post,
+          }))
+        );
+      } catch (e: any) {
+        if (ctrl.signal.aborted) return;
+        setSearchError(e?.message || 'Could not reach MovieBox. Please retry.');
+      } finally {
+        if (!ctrl.signal.aborted) setSearching(false);
+      }
+    }, 300);
 
     return () => {
       clearTimeout(timer);
       ctrl.abort();
     };
-  }, [query, searchScope, enabledPlugins, getEffectiveManifestUrl]);
+  }, [query, movieboxEntry, getEffectiveManifestUrl, searchRetryTick]);
 
   const numColumns = innerW >= 820 ? 5 : innerW >= 600 ? 4 : 3;
   const gridGap = 10;
@@ -338,29 +292,13 @@ export default function SearchScreen() {
     catalogOptions.find((c) => c.filter === discoverCatalogFilter)?.title || 'Catalog';
 
   const sheetData = useMemo(() => {
-    if (activeSheet === 'plugin') {
-      return {
-        title: 'Select Server',
-        selected: discoverEntry?.value || '',
-        options: enabledPlugins.map((p) => ({
-          key: p.value,
-          label: p.display_name,
-          sublabel: p.description || p.type.toUpperCase(),
-        })),
-        onSelect: (k: string) => {
-          setDiscoverPluginId(k);
-          setActiveSheet(null);
-        },
-      };
-    }
     if (activeSheet === 'catalog') {
       return {
-        title: 'Select Catalog',
+        title: 'Select Category',
         selected: discoverCatalogFilter,
         options: catalogOptions.map((c) => ({
           key: c.filter,
           label: c.title,
-          sublabel: discoverEntry?.display_name,
         })),
         onSelect: (k: string) => {
           setSelectedGenre('All');
@@ -386,8 +324,6 @@ export default function SearchScreen() {
     return null;
   }, [
     activeSheet,
-    discoverEntry,
-    enabledPlugins,
     discoverCatalogFilter,
     catalogOptions,
     selectedGenre,
@@ -501,14 +437,40 @@ export default function SearchScreen() {
                     ))}
                   </ScrollView>
                 </View>
-              ) : null}
+              ) : (
+                <View style={styles.sectionBlock}>
+                  <View style={styles.sectionHead}>
+                    <Text style={[styles.recentHeading, { color: theme.textMuted }]}>
+                      Trending Searches
+                    </Text>
+                  </View>
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={styles.hRail}
+                  >
+                    {TRENDING_SEARCHES.map((term) => (
+                      <Pressable
+                        key={term}
+                        style={[
+                          styles.recentChip,
+                          { backgroundColor: theme.bgElevated, borderColor: theme.cardBorder },
+                        ]}
+                        onPress={() => setQuery(term)}
+                      >
+                        <SearchIcon size={12} color={theme.textMuted} />
+                        <Text style={[styles.chipText, { color: theme.text }]}>{term}</Text>
+                      </Pressable>
+                    ))}
+                  </ScrollView>
+                </View>
+              )}
 
               <View style={styles.discoverBlock}>
                 <View style={styles.discoverHeaderRow}>
                   <Text style={[styles.discoverTitle, { color: theme.text }]}>Discover</Text>
                   <Text style={[styles.discoverCount, { color: theme.textMuted }]}>
-                    {discoverEntry?.display_name || 'Server'}
-                    {discoverItems.length ? ` · ${discoverItems.length}` : ''}
+                    {discoverItems.length ? `${discoverItems.length} titles` : 'MovieBox'}
                   </Text>
                 </View>
 
@@ -517,27 +479,15 @@ export default function SearchScreen() {
                   showsHorizontalScrollIndicator={false}
                   contentContainerStyle={styles.dropdownRow}
                 >
-                  <Pressable
-                    style={[
-                      styles.dropdownChip,
-                      { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder },
-                    ]}
-                    onPress={() => setActiveSheet('plugin')}
-                  >
-                    <Text style={[styles.dropdownLabel, { color: theme.text }]}>
-                      {discoverEntry?.display_name || 'Server'}
-                    </Text>
-                    <ChevronDown size={14} color={theme.textMuted} />
-                  </Pressable>
                   {catalogOptions.length > 0 ? (
                     <Pressable
                       style={[
                         styles.dropdownChip,
-                        { backgroundColor: theme.bgElevated, borderColor: theme.cardBorderStrong },
+                        { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder },
                       ]}
                       onPress={() => setActiveSheet('catalog')}
                     >
-                      <Text style={[styles.dropdownLabel, { color: theme.textSecondary }]}>
+                      <Text style={[styles.dropdownLabel, { color: theme.text }]}>
                         {activeCatLabel}
                       </Text>
                       <ChevronDown size={14} color={theme.textMuted} />
@@ -567,6 +517,18 @@ export default function SearchScreen() {
                         {selectedGenre === 'All' ? 'All Genres' : selectedGenre}
                       </Text>
                       <ChevronDown size={14} color={theme.textMuted} />
+                    </Pressable>
+                  ) : null}
+                  {selectedGenre !== 'All' ? (
+                    <Pressable
+                      style={[
+                        styles.dropdownChip,
+                        { backgroundColor: 'transparent', borderColor: theme.cardBorder },
+                      ]}
+                      onPress={() => setSelectedGenre('All')}
+                    >
+                      <X size={13} color={theme.textMuted} />
+                      <Text style={[styles.dropdownLabel, { color: theme.textMuted }]}>Reset</Text>
                     </Pressable>
                   ) : null}
                 </ScrollView>
@@ -624,116 +586,12 @@ export default function SearchScreen() {
             </View>
           ) : (
             <View style={{ gap: 14 }}>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.scopeRail}
-              >
-                <Pressable
-                  style={[
-                    styles.scopeChip,
-                    {
-                      backgroundColor: searchScope === 'all' ? theme.accent : 'transparent',
-                      borderColor: searchScope === 'all' ? theme.accent : theme.cardBorderStrong,
-                    },
-                  ]}
-                  onPress={() => setSearchScope('all')}
-                >
-                  <Text
-                    style={[
-                      styles.scopeText,
-                      { color: searchScope === 'all' ? theme.accentFg : theme.textMuted },
-                    ]}
-                  >
-                    All Servers
-                  </Text>
-                </Pressable>
-                {enabledPlugins.map((p) => {
-                  const active = searchScope === p.value;
-                  return (
-                    <Pressable
-                      key={p.value}
-                      style={[
-                        styles.scopeChip,
-                        {
-                          backgroundColor: active ? theme.accent : 'transparent',
-                          borderColor: active ? theme.accent : theme.cardBorderStrong,
-                        },
-                      ]}
-                      onPress={() => setSearchScope(p.value)}
-                    >
-                      <Text
-                        style={[
-                          styles.scopeText,
-                          { color: active ? theme.accentFg : theme.textMuted },
-                        ]}
-                      >
-                        {p.display_name}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </ScrollView>
-
-              {searchStatuses.length > 0 ? (
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.statusRail}
-                >
-                  {searchStatuses.map((st) => (
-                    <View
-                      key={st.id}
-                      style={[
-                        styles.statusPill,
-                        {
-                          backgroundColor:
-                            st.state === 'done' && st.count > 0
-                              ? theme.emeraldSoft
-                              : st.state === 'error'
-                                ? theme.dangerSoft
-                                : theme.bgElevated,
-                          borderColor:
-                            st.state === 'done' && st.count > 0
-                              ? 'rgba(34,211,124,0.34)'
-                              : theme.cardBorder,
-                        },
-                      ]}
-                    >
-                      {st.state === 'searching' ? (
-                        <ActivityIndicator size={10} color={theme.accent} />
-                      ) : null}
-                      <Text
-                        style={[
-                          styles.statusText,
-                          {
-                            color:
-                              st.state === 'done' && st.count > 0
-                                ? theme.emerald
-                                : st.state === 'error'
-                                  ? theme.danger
-                                  : theme.textMuted,
-                          },
-                        ]}
-                      >
-                        {st.name}
-                        {st.state === 'done'
-                          ? ` · ${st.count}`
-                          : st.state === 'error'
-                            ? ' · Error'
-                            : ''}
-                      </Text>
-                    </View>
-                  ))}
-                </ScrollView>
-              ) : null}
-
               {searching && results.length === 0 ? (
                 <View style={styles.searchingState}>
                   <View style={styles.searchingRow}>
                     <ActivityIndicator size="small" color={theme.accent} />
                     <Text style={[styles.searchingText, { color: theme.textMuted }]}>
-                      Searching servers…
+                      Searching MovieBox…
                     </Text>
                   </View>
                   <SearchSkeleton count={numColumns * 2} />
@@ -750,33 +608,29 @@ export default function SearchScreen() {
                   ]}
                 >
                   <Text style={[styles.emptyTitle, { color: theme.text }]}>
-                    No matches for &ldquo;{query.trim()}&rdquo;
+                    {searchError ? 'Search failed' : `No matches for "${query.trim()}"`}
                   </Text>
                   <Text style={[styles.emptyDesc, { color: theme.textMuted }]}>
-                    {searchStatuses.some((s) => s.state === 'error' && s.error)
-                      ? searchStatuses
-                          .filter((s) => s.state === 'error' && s.error)
-                          .map((s) => `${s.name}: ${s.error}`)
-                          .join('\n')
-                      : searchScope === 'all'
-                        ? 'Try another spelling or a shorter keyword.'
-                        : `Not found on ${enabledPlugins.find((p) => p.value === searchScope)?.display_name || 'this server'}. Try searching both servers.`}
+                    {searchError || 'Try another spelling or a shorter keyword.'}
                   </Text>
-                  {searchScope !== 'all' ? (
+                  {searchError ? (
                     <Pressable
-                      style={[styles.allBtn, { backgroundColor: '#FFFFFF', marginTop: 6 }]}
-                      onPress={() => setSearchScope('all')}
+                      style={[styles.allBtn, { backgroundColor: theme.accent, marginTop: 6 }]}
+                      onPress={() => setSearchRetryTick((t) => t + 1)}
                     >
-                      <Text style={[styles.allBtnText, { color: '#0D0D0D' }]}>
-                        Search All Servers
-                      </Text>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                        <RefreshCw size={13} color={theme.accentFg} />
+                        <Text style={[styles.allBtnText, { color: theme.accentFg }]}>
+                          Retry
+                        </Text>
+                      </View>
                     </Pressable>
                   ) : null}
                 </View>
               ) : (
                 <>
                   <Text style={[styles.resultsCount, { color: theme.textMuted, paddingHorizontal: padX }]}>
-                    {results.length} results{searching ? ' (loading more…)' : ''}
+                    {results.length} {results.length === 1 ? 'result' : 'results'} for &ldquo;{query.trim()}&rdquo;
                   </Text>
                   <View style={[styles.gridWrap, { paddingHorizontal: padX, columnGap: gridGap }]}>
                     {results.map((item, idx) => (
@@ -788,7 +642,6 @@ export default function SearchScreen() {
                           item={item.post}
                           width={cardWidth}
                           gap={0}
-                          providerLabel={item.providerName}
                           inLibrary={watchlistKeys.has(`${item.providerId}:${item.post.link}`)}
                           onPress={(p) => openDetails(item.providerId, p)}
                           onToggleSave={(p) =>
@@ -847,11 +700,6 @@ export default function SearchScreen() {
                   >
                     <View style={{ flex: 1 }}>
                       <Text style={[styles.optionTitle, { color: theme.text }]}>{opt.label}</Text>
-                      {'sublabel' in opt && opt.sublabel ? (
-                        <Text style={[styles.optionSub, { color: theme.textMuted }]} numberOfLines={2}>
-                          {opt.sublabel}
-                        </Text>
-                      ) : null}
                     </View>
                     {selected ? <Check size={18} color={theme.accentBright} /> : null}
                   </Pressable>

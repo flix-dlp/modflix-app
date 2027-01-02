@@ -5,26 +5,14 @@ import * as moviebox_posts from '../../modflix-plugins/src/moviebox/posts';
 import * as moviebox_meta from '../../modflix-plugins/src/moviebox/meta';
 import * as moviebox_episodes from '../../modflix-plugins/src/moviebox/episodes';
 import * as moviebox_stream from '../../modflix-plugins/src/moviebox/stream';
-import * as castle_catalog from '../../modflix-plugins/src/castle/catalog';
-import * as castle_posts from '../../modflix-plugins/src/castle/posts';
-import * as castle_meta from '../../modflix-plugins/src/castle/meta';
-import * as castle_episodes from '../../modflix-plugins/src/castle/episodes';
-import * as castle_stream from '../../modflix-plugins/src/castle/stream';
 
 export const BUNDLED_MANIFEST_ENTRIES: PluginManifestEntry[] = [
   {
-    "display_name": "Server 1",
+    "display_name": "MovieBox",
     "value": "moviebox",
     "version": "1.0.0",
     "type": "global",
-    "description": "MovieBox · 4K / 1080p MP4 & Hindi dubs"
-  },
-  {
-    "display_name": "Server 2",
-    "value": "castle",
-    "version": "1.0.0",
-    "type": "global",
-    "description": "Castle VIP · Multi-host HLS, Hindi & Marvel/Disney"
+    "description": "MovieBox · 4K / 1080p MP4, HLS & Hindi dubs"
   }
 ];
 
@@ -35,12 +23,5 @@ export const BUNDLED_PLUGIN_MODULES: Record<string, Partial<Record<'catalog' | '
     meta: moviebox_meta,
     episodes: moviebox_episodes,
     stream: moviebox_stream,
-  },
-  "castle": {
-    catalog: castle_catalog,
-    posts: castle_posts,
-    meta: castle_meta,
-    episodes: castle_episodes,
-    stream: castle_stream,
   },
 };

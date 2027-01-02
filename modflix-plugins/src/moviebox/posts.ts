@@ -73,9 +73,11 @@ export async function getSearchPosts({
   return mapSubjects(items);
 }
 
+const CURRENT_YEAR = String(new Date().getFullYear());
+
 const HOME_FALLBACK_QUERIES: Record<string, { q: string; type: number }> = {
-  'trending-now': { q: '2025', type: 0 },
-  cinema: { q: '2025', type: 1 },
+  'trending-now': { q: CURRENT_YEAR, type: 0 },
+  cinema: { q: CURRENT_YEAR, type: 1 },
   bollywood: { q: 'bollywood', type: 1 },
   'south-indian': { q: 'south', type: 1 },
   hollywood: { q: 'hollywood', type: 1 },

@@ -14,7 +14,7 @@ import { ArrowUpCircle, Download, ExternalLink, X } from 'lucide-react-native';
 import { radius, useTheme } from '@/theme';
 
 export const DEFAULT_UPDATE_CHECK_URL =
-  'https://raw.githubusercontent.com/flix-dlp/modflix-app/main/update.json';
+  'https://raw.githubusercontent.com/flix-dlp/modflix/main/update.json';
 
 const SKIP_VERSION_KEY = 'modflix_skipped_update_version_v1';
 

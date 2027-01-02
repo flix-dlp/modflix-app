@@ -1240,7 +1240,7 @@ const server = http.createServer(async (req, res) => {
       }
 
       const outHeaders = { ...CORS_HEADERS };
-      // Castle serves TS video segments with image/jpeg content-type; hls.js handles raw TS bytes best as video/mp2t.
+      // Some HLS hosts serve TS video segments with image/jpeg content-type; hls.js handles raw TS bytes best as video/mp2t.
       if (/^image\//i.test(contentType) && /hls_mps|\/hls\/|\.(?:jpg|jpeg)(?:$|\?)/i.test(effectiveUrl)) {
         outHeaders['Content-Type'] = 'video/mp2t';
       } else if (contentType) {

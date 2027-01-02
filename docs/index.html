@@ -4,21 +4,21 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ModFlix — Free Ad-Free Android Streaming App APK</title>
-  <meta name="description" content="Download ModFlix official Android APK (arm64-v8a). Free, ad-free streaming app for movies & web series with MovieBox & Castle VIP built-in, ExoPlayer, external player support, and offline 1DM downloads." />
-  <meta name="keywords" content="ModFlix, ModFlix APK, ModFlix download, free Android streaming app, ad-free movie app, ExoPlayer, flix-dlp, modflixOfficial" />
+  <meta name="description" content="Download ModFlix official Android APK (arm64-v8a). Free, ad-free streaming app for movies, web series & anime with MovieBox built directly inside, ExoPlayer, external player support, and fast offline downloads." />
+  <meta name="keywords" content="ModFlix, ModFlix APK, ModFlix download, MovieBox app, free Android streaming app, ad-free movie app, ExoPlayer, flix-dlp, modflixOfficial" />
   <meta name="theme-color" content="#000000" />
-  <link rel="canonical" href="https://flix-dlp.github.io/modflix-app/" />
+  <link rel="canonical" href="https://flix-dlp.github.io/modflix/" />
   <link rel="icon" type="image/png" href="icon.png" />
 
   <!-- Open Graph / Social -->
   <meta property="og:type" content="website" />
   <meta property="og:title" content="ModFlix — Free Ad-Free Android Streaming App APK" />
-  <meta property="og:description" content="Watch movies & web series ad-free with built-in local Server 1 (MovieBox) & Server 2 (Castle VIP), ExoPlayer, external subtitles, and fast offline downloads." />
-  <meta property="og:url" content="https://flix-dlp.github.io/modflix-app/" />
-  <meta property="og:image" content="https://flix-dlp.github.io/modflix-app/icon.png" />
+  <meta property="og:description" content="Watch movies, web series & anime ad-free with MovieBox built directly into the app, ExoPlayer playback, external subtitles, and fast resumable downloads." />
+  <meta property="og:url" content="https://flix-dlp.github.io/modflix/" />
+  <meta property="og:image" content="https://flix-dlp.github.io/modflix/icon.png" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="ModFlix — Free Ad-Free Android Streaming App APK" />
-  <meta name="twitter:description" content="Download the official ModFlix Android APK from GitHub Releases or @modflixOfficial on Telegram." />
+  <meta name="twitter:description" content="Download the official ModFlix Android APK powered by built-in MovieBox from GitHub Releases or @modflixOfficial on Telegram." />
 
   <!-- Structured Data for Google -->
   <script type="application/ld+json">
@@ -29,8 +29,8 @@
     "operatingSystem": "Android 7.0+",
     "applicationCategory": "MultimediaApplication",
     "softwareVersion": "1.0.5",
-    "url": "https://flix-dlp.github.io/modflix-app/",
-    "downloadUrl": "https://github.com/flix-dlp/modflix-app/releases/latest/download/app-release.apk",
+    "url": "https://flix-dlp.github.io/modflix/",
+    "downloadUrl": "https://github.com/flix-dlp/modflix/releases/latest/download/app-release.apk",
     "author": {
       "@type": "Person",
       "name": "flix-dlp",
@@ -41,61 +41,85 @@
       "price": "0",
       "priceCurrency": "USD"
     },
-    "description": "Free ad-free Android streaming app powered by Expo, React Native, ExoPlayer, and 2 built-in local servers (MovieBox & Castle VIP) with offline downloads and external subtitle support."
+    "description": "Free ad-free Android streaming app powered by Expo, React Native, ExoPlayer, and built-in MovieBox with 4K/1080p MP4 & HLS playback, Hindi dubs, external subtitles, and fast offline downloads."
   }
   </script>
 
   <style>
     :root {
       --bg: #000000;
-      --surface: #0d0d11;
-      --surface-2: #14141b;
-      --border: rgba(255, 255, 255, 0.1);
+      --surface: #0b0b0f;
+      --surface-2: #121218;
+      --surface-hover: #171720;
+      --border: rgba(255, 255, 255, 0.09);
       --border-strong: rgba(255, 255, 255, 0.18);
-      --text: #f5f5f7;
+      --text: #f8f8fa;
       --muted: #a1a1aa;
+      --subtle: #71717a;
       --accent: #e50914;
       --telegram: #26a5e4;
       --emerald: #22d37c;
+      --gold: #f5c518;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html { scroll-behavior: smooth; }
     body {
       background: var(--bg);
       color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Segoe UI", Roboto, sans-serif;
       line-height: 1.6;
       -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
       overflow-x: hidden;
     }
     .glow {
       position: fixed;
-      inset: -20% auto auto 50%;
+      inset: -18% auto auto 50%;
       transform: translateX(-50%);
-      width: 780px;
-      height: 420px;
-      background: radial-gradient(ellipse at center, rgba(229, 9, 20, 0.16), rgba(38, 165, 228, 0.08) 45%, transparent 72%);
-      filter: blur(60px);
+      width: 900px;
+      height: 480px;
+      background:
+        radial-gradient(ellipse at 35% 40%, rgba(229, 9, 20, 0.18), transparent 60%),
+        radial-gradient(ellipse at 65% 50%, rgba(34, 211, 124, 0.12), transparent 62%),
+        radial-gradient(ellipse at center, rgba(38, 165, 228, 0.08), transparent 72%);
+      filter: blur(70px);
+      pointer-events: none;
+      z-index: 0;
+    }
+    .grid-bg {
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+      background-size: 56px 56px;
+      mask-image: radial-gradient(ellipse at top, #000 18%, transparent 72%);
+      -webkit-mask-image: radial-gradient(ellipse at top, #000 18%, transparent 72%);
       pointer-events: none;
       z-index: 0;
     }
     .wrap {
       position: relative;
       z-index: 1;
-      max-width: 980px;
+      max-width: 1000px;
       margin: 0 auto;
-      padding: 28px 20px 72px;
+      padding: 20px 20px 76px;
     }
     nav {
+      position: sticky;
+      top: 14px;
+      z-index: 30;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 12px 18px;
-      background: rgba(13, 13, 17, 0.78);
-      border: 1px solid var(--border);
+      padding: 10px 18px;
+      background: rgba(11, 11, 15, 0.78);
+      border: 1px solid var(--border-strong);
       border-radius: 999px;
-      backdrop-filter: blur(18px);
-      margin-bottom: 56px;
+      backdrop-filter: blur(22px) saturate(160%);
+      -webkit-backdrop-filter: blur(22px) saturate(160%);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
+      margin-bottom: 58px;
     }
     .brand {
       display: flex;
@@ -103,12 +127,22 @@
       gap: 10px;
       font-weight: 800;
       font-size: 16px;
-      letter-spacing: -0.3px;
+      letter-spacing: -0.35px;
       color: var(--text);
       text-decoration: none;
     }
     .brand img { width: 28px; height: 28px; border-radius: 8px; }
-    .nav-links { display: flex; align-items: center; gap: 16px; }
+    .brand-tag {
+      font-size: 10.5px;
+      font-weight: 700;
+      color: #6ee7b7;
+      background: rgba(34, 211, 124, 0.12);
+      border: 1px solid rgba(34, 211, 124, 0.3);
+      padding: 2px 8px;
+      border-radius: 999px;
+      letter-spacing: 0.2px;
+    }
+    .nav-links { display: flex; align-items: center; gap: 18px; }
     .nav-links a {
       color: var(--muted);
       text-decoration: none;
@@ -117,148 +151,259 @@
       transition: color 0.18s;
     }
     .nav-links a:hover { color: var(--text); }
-    .hero { text-align: center; padding: 12px 0 42px; }
+    .hero { text-align: center; padding: 14px 0 36px; }
     .logo-wrap {
       display: inline-flex;
-      padding: 6px;
-      border-radius: 28px;
-      background: linear-gradient(145deg, rgba(255,255,255,0.18), rgba(255,255,255,0.03));
-      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.85);
-      margin-bottom: 22px;
+      padding: 7px;
+      border-radius: 30px;
+      background: linear-gradient(145deg, rgba(255,255,255,0.22), rgba(255,255,255,0.03));
+      box-shadow: 0 28px 72px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(255,255,255,0.06);
+      margin-bottom: 24px;
     }
-    .logo-wrap img { width: 96px; height: 96px; border-radius: 22px; display: block; }
+    .logo-wrap img { width: 98px; height: 98px; border-radius: 23px; display: block; }
     .badge {
       display: inline-flex;
       align-items: center;
       gap: 8px;
       padding: 6px 14px;
       border-radius: 999px;
-      background: rgba(34, 211, 124, 0.12);
+      background: rgba(34, 211, 124, 0.1);
       border: 1px solid rgba(34, 211, 124, 0.34);
       color: #6ee7b7;
       font-size: 12.5px;
       font-weight: 700;
       margin-bottom: 18px;
     }
-    .badge-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--emerald); }
+    .badge-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--emerald);
+      box-shadow: 0 0 10px rgba(34, 211, 124, 0.8);
+      animation: pulse 2s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.85); }
+    }
     h1 {
-      font-size: clamp(34px, 6vw, 56px);
-      line-height: 1.08;
-      letter-spacing: -1.4px;
-      font-weight: 800;
-      margin-bottom: 16px;
+      font-size: clamp(36px, 6.4vw, 60px);
+      line-height: 1.05;
+      letter-spacing: -1.6px;
+      font-weight: 900;
+      margin-bottom: 18px;
+      background: linear-gradient(180deg, #ffffff 35%, rgba(255,255,255,0.68) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
     }
     .hero p {
       color: var(--muted);
-      font-size: clamp(15px, 2vw, 18px);
-      max-width: 640px;
-      margin: 0 auto 30px;
+      font-size: clamp(15.5px, 2vw, 18.5px);
+      max-width: 650px;
+      margin: 0 auto 32px;
+      line-height: 1.65;
     }
+    .hero p strong { color: var(--text); font-weight: 700; }
     .cta-row {
       display: flex;
       flex-wrap: wrap;
       justify-content: center;
       gap: 12px;
-      margin-bottom: 16px;
+      margin-bottom: 18px;
     }
     .btn {
       display: inline-flex;
       align-items: center;
       justify-content: center;
       gap: 9px;
-      padding: 14px 24px;
+      padding: 14px 26px;
       border-radius: 999px;
       font-weight: 800;
       font-size: 14.5px;
       text-decoration: none;
-      transition: transform 0.15s, opacity 0.15s;
+      transition: transform 0.16s ease, opacity 0.16s ease, background 0.16s ease;
     }
-    .btn:hover { transform: translateY(-1px); opacity: 0.94; }
-    .btn-primary { background: #ffffff; color: #0b0b0e; box-shadow: 0 12px 32px rgba(255,255,255,0.16); }
-    .btn-tg { background: var(--telegram); color: #ffffff; }
-    .btn-ghost { background: var(--surface-2); color: var(--text); border: 1px solid var(--border-strong); }
-    .meta-line { font-size: 12.5px; color: var(--muted); font-weight: 600; }
+    .btn:hover { transform: translateY(-2px); opacity: 0.95; }
+    .btn-primary {
+      background: #ffffff;
+      color: #0b0b0e;
+      box-shadow: 0 14px 36px rgba(255,255,255,0.16);
+    }
+    .btn-tg {
+      background: var(--telegram);
+      color: #ffffff;
+      box-shadow: 0 12px 30px rgba(38,165,228,0.25);
+    }
+    .btn-ghost {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border-strong);
+    }
+    .btn-ghost:hover { background: var(--surface-hover); }
+    .meta-line {
+      font-size: 12.5px;
+      color: var(--subtle);
+      font-weight: 600;
+      letter-spacing: 0.15px;
+    }
+    .stats-bar {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin: 34px 0 22px;
+    }
+    .stat-pill {
+      background: rgba(255,255,255,0.03);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px 12px;
+      text-align: center;
+    }
+    .stat-pill strong {
+      display: block;
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: -0.4px;
+      color: var(--text);
+    }
+    .stat-pill span {
+      display: block;
+      font-size: 11.5px;
+      color: var(--muted);
+      font-weight: 600;
+      margin-top: 2px;
+    }
     .notice {
-      margin: 34px 0 46px;
-      padding: 18px 20px;
+      margin: 18px 0 50px;
+      padding: 16px 20px;
       border-radius: 18px;
-      background: rgba(245, 158, 11, 0.08);
-      border: 1px solid rgba(245, 158, 11, 0.28);
+      background: rgba(245, 158, 11, 0.07);
+      border: 1px solid rgba(245, 158, 11, 0.26);
       color: #fde68a;
       font-size: 13.5px;
+      line-height: 1.6;
     }
     .notice strong { color: #fef3c7; }
-    .notice a { color: #ffffff; font-weight: 700; }
+    .notice a { color: #ffffff; font-weight: 700; text-decoration-color: rgba(255,255,255,0.35); }
     h2 {
-      font-size: 24px;
-      letter-spacing: -0.5px;
-      margin-bottom: 16px;
+      font-size: 26px;
+      letter-spacing: -0.6px;
+      margin-bottom: 18px;
       font-weight: 800;
+    }
+    .section-sub {
+      color: var(--muted);
+      font-size: 14.5px;
+      margin-top: -10px;
+      margin-bottom: 22px;
     }
     .grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(275px, 1fr));
       gap: 14px;
-      margin-bottom: 48px;
+      margin-bottom: 52px;
     }
     .card {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 20px;
-      padding: 20px;
+      padding: 22px;
+      transition: transform 0.18s ease, border-color 0.18s ease, background 0.18s ease;
+    }
+    .card:hover {
+      transform: translateY(-2px);
+      border-color: var(--border-strong);
+      background: var(--surface-2);
     }
     .card .icon {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      width: 38px;
-      height: 38px;
+      width: 40px;
+      height: 40px;
       border-radius: 12px;
-      background: rgba(255,255,255,0.07);
+      background: rgba(255,255,255,0.06);
+      border: 1px solid var(--border);
       font-size: 18px;
-      margin-bottom: 12px;
+      margin-bottom: 14px;
     }
-    .card h3 { font-size: 16px; margin-bottom: 6px; font-weight: 700; }
-    .card p { font-size: 13.5px; color: var(--muted); }
+    .card h3 { font-size: 16.5px; margin-bottom: 6px; font-weight: 700; letter-spacing: -0.2px; }
+    .card p { font-size: 13.5px; color: var(--muted); line-height: 1.6; }
+    .card p strong { color: var(--text); }
     .steps {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
       gap: 14px;
-      margin-bottom: 48px;
+      margin-bottom: 52px;
     }
     .step-num {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      width: 28px;
-      height: 28px;
+      width: 30px;
+      height: 30px;
       border-radius: 50%;
       background: #fff;
       color: #000;
-      font-weight: 800;
-      font-size: 13px;
-      margin-bottom: 10px;
+      font-weight: 900;
+      font-size: 13.5px;
+      margin-bottom: 12px;
+    }
+    code {
+      background: rgba(255,255,255,0.08);
+      padding: 1px 6px;
+      border-radius: 6px;
+      font-size: 12.5px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: #e4e4e7;
     }
     .faq details {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 16px;
-      padding: 16px 18px;
+      padding: 16px 20px;
       margin-bottom: 10px;
+      transition: border-color 0.16s;
     }
-    .faq summary { font-weight: 700; cursor: pointer; font-size: 14.5px; }
-    .faq p { margin-top: 8px; color: var(--muted); font-size: 13.5px; }
+    .faq details[open] {
+      border-color: var(--border-strong);
+      background: var(--surface-2);
+    }
+    .faq summary {
+      font-weight: 700;
+      cursor: pointer;
+      font-size: 14.5px;
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .faq summary::-webkit-details-marker { display: none; }
+    .faq summary::after {
+      content: "+";
+      font-size: 18px;
+      color: var(--muted);
+      font-weight: 500;
+      transition: transform 0.16s;
+    }
+    .faq details[open] summary::after { content: "−"; color: var(--text); }
+    .faq p { margin-top: 10px; color: var(--muted); font-size: 13.5px; line-height: 1.65; }
     footer {
-      margin-top: 56px;
+      margin-top: 58px;
       padding-top: 24px;
       border-top: 1px solid var(--border);
       text-align: center;
-      color: var(--muted);
+      color: var(--subtle);
       font-size: 13px;
     }
     footer a { color: var(--text); text-decoration: none; font-weight: 600; }
-    @media (max-width: 600px) {
-      nav { margin-bottom: 36px; }
+    footer a:hover { text-decoration: underline; }
+    @media (max-width: 680px) {
+      .stats-bar { grid-template-columns: repeat(2, 1fr); }
+      .brand-tag { display: none; }
+      nav { margin-bottom: 38px; padding: 10px 14px; }
       .nav-links { gap: 12px; }
       .btn { width: 100%; }
     }
@@ -266,17 +411,19 @@
 </head>
 <body>
   <div class="glow"></div>
+  <div class="grid-bg"></div>
   <div class="wrap">
     <nav>
       <a class="brand" href="#">
         <img src="icon.png" alt="ModFlix Logo" />
         <span>ModFlix</span>
+        <span class="brand-tag">MovieBox</span>
       </a>
       <div class="nav-links">
         <a href="#features">Features</a>
         <a href="#install">Install</a>
         <a href="#faq">FAQ</a>
-        <a href="https://github.com/flix-dlp/modflix-app" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/flix-dlp/modflix" target="_blank" rel="noopener">GitHub</a>
       </div>
     </nav>
 
@@ -288,63 +435,83 @@
         <div>
           <span class="badge"><span class="badge-dot"></span><span id="ver-badge">Latest Release · v1.0.5</span></span>
         </div>
-        <h1>Free, Ad-Free<br />Android Streaming App</h1>
-        <p>Watch movies &amp; web series in HD/4K with built-in <strong>Server 1 (MovieBox)</strong> &amp; <strong>Server 2 (Castle VIP)</strong> running directly inside the app — zero plugins, zero TMDB, ExoPlayer playback, and fast offline downloads.</p>
+        <h1>One Clean App.<br />Powered by MovieBox.</h1>
+        <p>Watch movies, web series, and anime ad-free in HD/4K with <strong>MovieBox built directly inside the app</strong> — zero server clutter, zero external plugins, zero TMDB, ExoPlayer playback, and fast resumable downloads.</p>
 
         <div class="cta-row">
-          <a id="dl-btn" class="btn btn-primary" href="https://github.com/flix-dlp/modflix-app/releases/latest/download/app-release.apk">
+          <a id="dl-btn" class="btn btn-primary" href="https://github.com/flix-dlp/modflix/releases/latest/download/app-release.apk">
             ⬇ Download APK (<span id="dl-ver">v1.0.5</span>)
           </a>
           <a class="btn btn-tg" href="https://t.me/modflixOfficial" target="_blank" rel="noopener">
             ✈ Join Telegram
           </a>
-          <a class="btn btn-ghost" href="https://github.com/flix-dlp/modflix-app/releases" target="_blank" rel="noopener">
+          <a class="btn btn-ghost" href="https://github.com/flix-dlp/modflix/releases" target="_blank" rel="noopener">
             All Releases
           </a>
         </div>
-        <div id="apk-meta" class="meta-line">Android 7.0+ · arm64-v8a · ~31 MB · No Account Required</div>
+        <div id="apk-meta" class="meta-line">Android 7.0+ · arm64-v8a · Free &amp; Ad-Free · No Account Required</div>
+
+        <div class="stats-bar">
+          <div class="stat-pill">
+            <strong>4K / 1080p</strong>
+            <span>MP4 &amp; HLS Streams</span>
+          </div>
+          <div class="stat-pill">
+            <strong>MovieBox</strong>
+            <span>Built-In Engine</span>
+          </div>
+          <div class="stat-pill">
+            <strong>0 Ads</strong>
+            <span>No Login Needed</span>
+          </div>
+          <div class="stat-pill">
+            <strong>Hindi + Dub</strong>
+            <span>Multi-Language Subs</span>
+          </div>
+        </div>
       </section>
 
       <div class="notice">
         <strong>Official Sources Only:</strong> Always download ModFlix from
-        <a href="https://flix-dlp.github.io/modflix-app/">this official page</a>,
-        <a href="https://github.com/flix-dlp/modflix-app/releases/latest" target="_blank" rel="noopener">GitHub Releases</a>,
+        <a href="https://flix-dlp.github.io/modflix/">this official page</a>,
+        <a href="https://github.com/flix-dlp/modflix/releases/latest" target="_blank" rel="noopener">GitHub Releases</a>,
         or <a href="https://t.me/modflixOfficial" target="_blank" rel="noopener">@modflixOfficial</a> on Telegram.
         Avoid third-party mirror websites.
       </div>
 
       <section id="features">
-        <h2>Key Features</h2>
+        <h2>Built for Pure Watching</h2>
+        <p class="section-sub">Clean OLED interface focused strictly on MovieBox — no confusing server switchers or extra setup.</p>
         <div class="grid">
           <div class="card">
             <div class="icon">🎬</div>
-            <h3>2 Built-In Native Plugins</h3>
-            <p><strong>MovieBox</strong> (4K/1080p MP4 &amp; Hindi dubs) and <strong>Castle VIP</strong> (multi-host HLS, Hindi/English &amp; Marvel/Disney) work out of the box with zero TMDB or external VPS.</p>
+            <h3>Direct MovieBox Engine</h3>
+            <p><strong>MovieBox</strong> runs directly inside the APK with multi-host failover, trending rows, genres, Hindi dubs, and 4K/1080p streams — zero plugins or external VPS needed.</p>
+          </div>
+          <div class="card">
+            <div class="icon">✨</div>
+            <h3>Clean OLED Experience</h3>
+            <p>Floating top search bar, full-bleed Hero spotlight, Top 10 Today rail, Trending Searches chips, and instant category/genre filters designed for effortless browsing.</p>
           </div>
           <div class="card">
             <div class="icon">⚡</div>
             <h3>ExoPlayer &amp; External Player</h3>
-            <p>Smooth Media3 ExoPlayer playback with PiP, background audio, and native Android chooser to launch streams directly in VLC, MX Player, or mpv.</p>
+            <p>Smooth Media3 ExoPlayer playback with Picture-in-Picture, background audio, and native Android chooser to open streams directly in VLC, MX Player, or mpv.</p>
           </div>
           <div class="card">
             <div class="icon">📥</div>
-            <h3>1DM Offline Downloads</h3>
-            <p>Timeout-protected multi-thread HLS &amp; direct downloads with resume support, clean offline playlists, and instant in-app playback.</p>
+            <h3>Fast Offline Downloads</h3>
+            <p>Multi-thread resumable MP4 &amp; HLS downloads with pause/resume, live speed/ETA tracking, and clean offline playback inside your Library.</p>
           </div>
           <div class="card">
             <div class="icon">💬</div>
             <h3>External Subtitles Sync</h3>
-            <p>Built-in SRT/VTT subtitle overlay on Android &amp; iOS with live sync-delay controls and clean audio/language tags (Hindi, Multi, Sub count).</p>
-          </div>
-          <div class="card">
-            <div class="icon">🖼️</div>
-            <h3>Smart Image Mirror</h3>
-            <p>Automatic Cloudflare image fallback and memory-disk caching ensure posters and backdrops load quickly even on restricted networks.</p>
+            <p>Built-in SRT/VTT subtitle overlay with live sync-delay controls, clean language tags, and automatic track handling.</p>
           </div>
           <div class="card">
             <div class="icon">🔄</div>
             <h3>Auto Update Alerts</h3>
-            <p>In-app update notifications point straight to the official GitHub Release so you always stay on the latest build.</p>
+            <p>In-app update notifications link directly to the official GitHub Release so you stay on the newest build safely.</p>
           </div>
         </div>
       </section>
@@ -355,17 +522,17 @@
           <div class="card">
             <div class="step-num">1</div>
             <h3>Download APK</h3>
-            <p>Tap <strong>Download APK</strong> above to get the latest official <code>arm64-v8a</code> build from GitHub Releases.</p>
+            <p>Tap <strong>Download APK</strong> above to grab the latest official <code>arm64-v8a</code> release straight from GitHub.</p>
           </div>
           <div class="card">
             <div class="step-num">2</div>
             <h3>Allow Unknown Sources</h3>
-            <p>Open the downloaded <code>app-release.apk</code> and enable <em>Install from unknown sources</em> when Android asks.</p>
+            <p>Open the downloaded <code>app-release.apk</code> and enable <em>Install from unknown sources</em> when prompted by Android.</p>
           </div>
           <div class="card">
             <div class="step-num">3</div>
-            <h3>Stream Ad-Free</h3>
-            <p>Launch ModFlix, pick MovieBox or Castle VIP, and enjoy HD/4K streaming and downloads immediately.</p>
+            <h3>Start Streaming</h3>
+            <p>Open ModFlix — MovieBox is ready out of the box with zero setup, zero login, and zero ads.</p>
           </div>
         </div>
       </section>
@@ -374,7 +541,11 @@
         <h2>FAQ</h2>
         <details>
           <summary>Is ModFlix free and ad-free?</summary>
-          <p>Yes. ModFlix is completely free, requires no login or subscription, and contains zero pop-up ads.</p>
+          <p>Yes. ModFlix is completely free, requires no account or subscription, and has zero pop-up ads.</p>
+        </details>
+        <details>
+          <summary>Do I need to install any plugins or pick servers?</summary>
+          <p>No. MovieBox is built directly inside ModFlix — just install the APK, open it, and browse or search right away.</p>
         </details>
         <details>
           <summary>Which Android devices are supported?</summary>
@@ -382,20 +553,20 @@
         </details>
         <details>
           <summary>Where can I get updates and support?</summary>
-          <p>Follow <a href="https://t.me/modflixOfficial" target="_blank" rel="noopener" style="color:#7dd3fc">@modflixOfficial on Telegram</a> or watch the <a href="https://github.com/flix-dlp/modflix-app/releases" target="_blank" rel="noopener" style="color:#7dd3fc">GitHub Releases</a> page.</p>
+          <p>Follow <a href="https://t.me/modflixOfficial" target="_blank" rel="noopener" style="color:#7dd3fc">@modflixOfficial on Telegram</a> or check the <a href="https://github.com/flix-dlp/modflix/releases" target="_blank" rel="noopener" style="color:#7dd3fc">GitHub Releases</a> page.</p>
         </details>
       </section>
     </main>
 
     <footer>
       Made with ❤ by <a href="https://github.com/flix-dlp" target="_blank" rel="noopener">flix-dlp</a> ·
-      <a href="https://github.com/flix-dlp/modflix-app" target="_blank" rel="noopener">GitHub Repo</a> ·
+      <a href="https://github.com/flix-dlp/modflix" target="_blank" rel="noopener">GitHub Repo</a> ·
       <a href="https://t.me/modflixOfficial" target="_blank" rel="noopener">Telegram</a>
     </footer>
   </div>
 
   <script>
-    fetch('https://api.github.com/repos/flix-dlp/modflix-app/releases/latest')
+    fetch('https://api.github.com/repos/flix-dlp/modflix/releases/latest')
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (rel) {
         if (!rel || !rel.tag_name) return;

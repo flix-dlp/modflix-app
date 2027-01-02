@@ -3,18 +3,18 @@ import { Animated, Platform, StyleSheet, View } from 'react-native';
 import { radius, useTheme } from '@/theme';
 
 function usePulse() {
-  const opacity = useRef(new Animated.Value(0.32)).current;
+  const opacity = useRef(new Animated.Value(0.22)).current;
   useEffect(() => {
     const loop = Animated.loop(
       Animated.sequence([
         Animated.timing(opacity, {
-          toValue: 0.68,
-          duration: 780,
+          toValue: 0.56,
+          duration: 840,
           useNativeDriver: Platform.OS !== 'web',
         }),
         Animated.timing(opacity, {
-          toValue: 0.32,
-          duration: 780,
+          toValue: 0.22,
+          duration: 840,
           useNativeDriver: Platform.OS !== 'web',
         }),
       ])

@@ -221,7 +221,7 @@ const styles = StyleSheet.create({
   },
   dockPill: {
     width: '100%',
-    maxWidth: 380,
+    maxWidth: 388,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -229,7 +229,7 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
     borderRadius: radius.pill,
     borderWidth: 1,
-    gap: 2,
+    gap: 3,
   },
   nativeShadow: {
     elevation: 10,

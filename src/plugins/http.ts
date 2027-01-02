@@ -76,10 +76,9 @@ function normalizeHeaders(raw: HeadersInit | undefined): Record<string, string> 
 }
 
 /**
- * Fetch wrapper used by Vega plugins.
+ * Fetch wrapper used by the built-in MovieBox engine.
  * - Android / iOS: calls native fetch directly (zero VPS, zero CORS issues).
- * - Web (localhost): relays through scripts/dev-proxy.js so CORS & custom
- *   headers (like Castle's okhttp/4.9.0) work inside Chrome.
+ * - Web (localhost): relays through scripts/dev-proxy.js so CORS & custom headers work inside Chrome.
  */
 export async function modflixFetch(
   input: RequestInfo | URL,
@@ -177,8 +176,8 @@ export async function modflixFetch(
 /**
  * Returns the URL the active player should load:
  * - Android (`expo-video` / Media3 ExoPlayer): raw CDN URL (headers passed via VideoSource).
- * - Web (`hls.js` / `<video>`): wrapped via `dev-proxy.js /api/stream` so CORS,
- *   custom headers, and Castle `.jpg` TS segments play in the browser.
+ * - Web (`hls.js` / `<video>`): wrapped via `dev-proxy.js /api/stream` so CORS &
+ *   custom headers play cleanly in the browser.
  */
 export function getStreamPlaybackUrl(
   rawUrl: string,

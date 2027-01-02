@@ -86,9 +86,9 @@ const SETTINGS_SEARCH_INDEX: SearchIndexEntry[] = [
   },
   {
     page: 'plugins',
-    title: 'Servers',
-    description: 'Enable/disable Server 1 & Server 2 and pick Home default',
-    keywords: 'server servers source stream moviebox castle sync',
+    title: 'Source',
+    description: 'Built-in MovieBox source status & cache',
+    keywords: 'source server moviebox cache refresh',
   },
   {
     page: 'playback',
@@ -123,24 +123,19 @@ const HWDEC_OPTIONS = [
 ];
 
 const SOURCE_MODES: { id: PluginSourceMode; label: string; desc: string }[] = [
-  { id: 'bundled', label: 'Built-in', desc: 'MovieBox & Castle VIP built into the app' },
-  { id: 'remote', label: 'Remote URL', desc: 'Optional custom Vega manifest.json URL' },
-  { id: 'local', label: 'Local Dev', desc: 'Load bundles from dev-proxy.js' },
+  { id: 'bundled', label: 'Built-in', desc: 'MovieBox built directly into the app' },
 ];
 
 const SPEEDS = [0.75, 1, 1.25, 1.5, 2];
 
-function pluginIcon(entry: PluginManifestEntry, color: string) {
-  if (entry.type === 'anime') return <Sparkles size={16} color={color} />;
-  if (entry.type === 'india') return <Flame size={16} color={color} />;
-  if (entry.value === 'net77') return <Tv size={16} color={color} />;
+function pluginIcon(_entry: PluginManifestEntry, color: string) {
   return <Film size={16} color={color} />;
 }
 
 /**
- * ModFlix Settings Screen (Pure Vega Plugin Engine):
+ * ModFlix Settings Screen (MovieBox Built-in Engine):
  * - Look & Feel -> Appearance, Layout
- * - Watch & Sources -> Vega Plugins, Playback
+ * - Watch & Source -> Source (MovieBox), Playback
  * - System -> Storage & Data, Advanced, About
  */
 export default function SettingsScreen() {
@@ -154,6 +149,7 @@ export default function SettingsScreen() {
   const disabledProviderIds = useAppStore((s) => s.disabledProviderIds);
   const appearance = useAppStore((s) => s.appearance);
   const playerPrefs = useAppStore((s) => s.playerPrefs);
+  const downloadsCount = useAppStore((s) => s.downloads.length);
   const watchlistCount = useAppStore((s) => s.watchlist.length);
   const historyCount = useAppStore((s) => s.continueWatching.length);
   const recentCount = useAppStore((s) => s.recentSearches.length);
@@ -265,9 +261,9 @@ export default function SettingsScreen() {
         const list = await loadManifest(getEffectiveManifestUrl(), force);
         setEntries(list);
         setManifestEntries(list);
-        if (force) setStatus({ text: `Refreshed ${list.length} built-in servers` });
+        if (force) setStatus({ text: 'MovieBox source is ready' });
       } catch (e: any) {
-        setStatus({ text: e?.message || 'Could not load servers', isError: true });
+        setStatus({ text: e?.message || 'Could not load MovieBox', isError: true });
       } finally {
         setLoading(false);
       }
@@ -295,7 +291,7 @@ export default function SettingsScreen() {
     root: 'Settings',
     appearance: 'Appearance',
     layout: 'Layout',
-    plugins: 'Servers',
+    plugins: 'Source',
     playback: 'Playback',
     storage: 'Storage & Data',
     advanced: 'Advanced',
@@ -498,9 +494,9 @@ export default function SettingsScreen() {
                 }}
               >
                 {[
-                  { label: 'Servers', val: `${activePluginsCount}/${entries.length || 2}`, tint: '#6EE7B7' },
                   { label: 'Saved', val: String(watchlistCount), tint: '#7DD3FC' },
                   { label: 'Watched', val: String(watchedCount), tint: '#FCD34D' },
+                  { label: 'Downloads', val: String(downloadsCount), tint: '#6EE7B7' },
                 ].map((stat) => (
                   <View
                     key={stat.label}
@@ -615,7 +611,7 @@ export default function SettingsScreen() {
                   </View>
 
                   <Text style={[styles.sectionHeader, { color: theme.textMuted }]}>
-                    WATCH & SOURCES
+                    WATCH & SOURCE
                   </Text>
                   <View
                     style={[
@@ -625,9 +621,10 @@ export default function SettingsScreen() {
                   >
                     <NavRow
                       target="plugins"
-                      title="Servers"
-                      description="Server 1 (MovieBox) & Server 2 (Castle)"
-                      value={`${activePluginsCount}/${entries.length || 2}`}
+                      title="Source"
+                      description="MovieBox · 4K / 1080p MP4, HLS & Hindi"
+                      value="Built-in"
+                      badgeColor={theme.emerald}
                     />
                     <DividerInset />
                     <NavRow
@@ -664,7 +661,7 @@ export default function SettingsScreen() {
                     <NavRow
                       target="about"
                       title="About"
-                      description={`ModFlix v${appVersion} · Server 1 & Server 2`}
+                      description={`ModFlix v${appVersion} · MovieBox`}
                     />
                   </View>
                 </>
@@ -906,55 +903,11 @@ export default function SettingsScreen() {
             </View>
           ) : null}
 
-          {/* ==================== SUB-PAGE: VEGA PLUGINS ==================== */}
+          {/* ==================== SUB-PAGE: SOURCE (MOVIEBOX) ==================== */}
           {page === 'plugins' ? (
             <View style={styles.subPageBody}>
-              <View style={styles.summaryStrip}>
-                <View
-                  style={[
-                    styles.summaryChip,
-                    { backgroundColor: theme.bgElevated, borderColor: theme.cardBorder },
-                  ]}
-                >
-                  <Text style={[styles.summaryNum, { color: theme.text }]}>
-                    {activePluginsCount}
-                  </Text>
-                  <Text style={[styles.summaryLbl, { color: theme.textMuted }]}>Enabled</Text>
-                </View>
-                <View
-                  style={[
-                    styles.summaryChip,
-                    { backgroundColor: theme.bgElevated, borderColor: theme.cardBorder },
-                  ]}
-                >
-                  <Text style={[styles.summaryNum, { color: theme.text }]}>
-                    {entries.length}
-                  </Text>
-                  <Text style={[styles.summaryLbl, { color: theme.textMuted }]}>Built-in</Text>
-                </View>
-                <Pressable
-                  style={[styles.summarySyncBtn, { backgroundColor: theme.accent }]}
-                  onPress={() => {
-                    sync(true);
-                    checkProxy();
-                  }}
-                  disabled={loading}
-                >
-                  {loading ? (
-                    <ActivityIndicator size="small" color={theme.accentFg} />
-                  ) : (
-                    <>
-                      <RefreshCw size={14} color={theme.accentFg} />
-                      <Text style={[styles.summarySyncText, { color: theme.accentFg }]}>
-                        Refresh
-                      </Text>
-                    </>
-                  )}
-                </Pressable>
-              </View>
-
               <Text style={[styles.sectionHeader, { color: theme.textMuted }]}>
-                BUILT-IN SERVERS
+                BUILT-IN SOURCE
               </Text>
               <View
                 style={[
@@ -962,112 +915,34 @@ export default function SettingsScreen() {
                   { backgroundColor: theme.bgElevated, borderColor: theme.cardBorder },
                 ]}
               >
-                {entries.length === 0 ? (
-                  <View style={{ padding: 20, alignItems: 'center' }}>
+                <View style={styles.listRow}>
+                  <View
+                    style={[
+                      styles.pluginIconTile,
+                      {
+                        backgroundColor: theme.accentSoft,
+                        borderColor: theme.accentBorder,
+                      },
+                    ]}
+                  >
+                    <Film size={16} color={theme.accentBright} />
+                  </View>
+                  <View style={{ flex: 1, gap: 3 }}>
+                    <View style={styles.pluginNameRow}>
+                      <Text style={[styles.rowTitle, { color: theme.text }]}>
+                        MovieBox
+                      </Text>
+                      <View style={[styles.typeBadge, { backgroundColor: theme.emeraldSoft }]}>
+                        <Text style={[styles.typeBadgeText, { color: theme.emerald }]}>
+                          ACTIVE
+                        </Text>
+                      </View>
+                    </View>
                     <Text style={[styles.rowSub, { color: theme.textMuted }]}>
-                      {loading ? 'Loading servers…' : 'No servers found. Tap Refresh.'}
+                      4K / 1080p MP4, HLS & Hindi dubs · Built directly into the app
                     </Text>
                   </View>
-                ) : (
-                  entries.map((entry, idx) => {
-                    const enabled = !disabledProviderIds.includes(entry.value);
-                    const isActive = activeProviderEntry?.value === entry.value;
-                    const badge = providerTypeBadge(entry.type);
-                    return (
-                      <View key={entry.value}>
-                        {idx > 0 ? <DividerInset /> : null}
-                        <View style={styles.listRow}>
-                          <View
-                            style={[
-                              styles.pluginIconTile,
-                              {
-                                backgroundColor: isActive
-                                  ? theme.accentSoft
-                                  : enabled
-                                    ? theme.cardHover
-                                    : theme.card,
-                                borderColor: isActive ? theme.accentBorder : theme.cardBorder,
-                              },
-                            ]}
-                          >
-                            {pluginIcon(
-                              entry,
-                              isActive
-                                ? theme.accentBright
-                                : enabled
-                                  ? theme.text
-                                  : theme.textSubtle
-                            )}
-                          </View>
-                          <View style={{ flex: 1, gap: 3 }}>
-                            <View style={styles.pluginNameRow}>
-                              <Text
-                                style={[
-                                  styles.rowTitle,
-                                  { color: enabled ? theme.text : theme.textMuted },
-                                ]}
-                              >
-                                {entry.display_name}
-                              </Text>
-                              <View style={[styles.typeBadge, { backgroundColor: badge.bg }]}>
-                                <Text style={[styles.typeBadgeText, { color: badge.fg }]}>
-                                  {badge.label}
-                                </Text>
-                              </View>
-                            </View>
-                            <Text
-                              style={[styles.rowSub, { color: theme.textMuted }]}
-                              numberOfLines={2}
-                            >
-                              v{entry.version}
-                              {entry.description ? ` · ${entry.description}` : ''}
-                            </Text>
-                            {enabled ? (
-                              <Pressable
-                                hitSlop={4}
-                                onPress={() => {
-                                  setActiveProviderId(entry.value);
-                                  setStatus({
-                                    text: `Default Home server set to ${entry.display_name}`,
-                                  });
-                                }}
-                                style={[
-                                  styles.setActivePill,
-                                  {
-                                    backgroundColor: isActive
-                                      ? theme.accent
-                                      : 'rgba(255,255,255,0.06)',
-                                    borderColor: isActive
-                                      ? theme.accent
-                                      : theme.cardBorderStrong,
-                                  },
-                                ]}
-                              >
-                                {isActive ? (
-                                  <Check size={10} color={theme.accentFg} strokeWidth={3} />
-                                ) : null}
-                                <Text
-                                  style={[
-                                    styles.setActiveText,
-                                    { color: isActive ? theme.accentFg : theme.textSecondary },
-                                  ]}
-                                >
-                                  {isActive ? 'Active on Home' : 'Set Active'}
-                                </Text>
-                              </Pressable>
-                            ) : null}
-                          </View>
-                          <Switch
-                            value={enabled}
-                            onValueChange={() => handleToggleProvider(entry)}
-                            trackColor={{ false: theme.cardBorderStrong, true: switchTrackTrue }}
-                            thumbColor="#FFFFFF"
-                          />
-                        </View>
-                      </View>
-                    );
-                  })
-                )}
+                </View>
               </View>
 
               <Pressable
@@ -1077,12 +952,12 @@ export default function SettingsScreen() {
                 ]}
                 onPress={async () => {
                   await clearPluginCache();
-                  setStatus({ text: 'Local server cache cleared' });
+                  setStatus({ text: 'MovieBox cache cleared' });
                 }}
               >
                 <Trash2 size={14} color={theme.textSecondary} />
                 <Text style={[styles.secondaryBtnText, { color: theme.textSecondary }]}>
-                  Clear Server Cache
+                  Clear MovieBox Cache
                 </Text>
               </Pressable>
             </View>
@@ -1379,7 +1254,7 @@ export default function SettingsScreen() {
                   Built-in Direct Mode
                 </Text>
                 <Text style={[styles.rowSub, { color: theme.textMuted, marginTop: 4 }]}>
-                  Server 1 (MovieBox) and Server 2 (Castle VIP) run directly inside the app with no external plugins or remote manifest.
+                  MovieBox runs directly inside the app with no external plugins or remote manifest.
                 </Text>
               </View>
 
@@ -1497,10 +1372,10 @@ export default function SettingsScreen() {
                 <DividerPlain />
                 <View style={styles.listRow}>
                   <Text style={[styles.rowTitle, { color: theme.text, flex: 1 }]}>
-                    Servers
+                    Source
                   </Text>
                   <Text style={[styles.navValue, { color: theme.textMuted }]}>
-                    Server 1 & Server 2
+                    MovieBox
                   </Text>
                 </View>
                 <DividerPlain />
@@ -1515,10 +1390,10 @@ export default function SettingsScreen() {
                 <DividerPlain />
                 <View style={styles.listRow}>
                   <Text style={[styles.rowTitle, { color: theme.text, flex: 1 }]}>
-                    Active Servers
+                    Mode
                   </Text>
                   <Text style={[styles.navValue, { color: theme.textMuted }]}>
-                    {activePluginsCount} enabled
+                    Direct In-App (No Plugins)
                   </Text>
                 </View>
               </View>

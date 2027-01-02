@@ -122,8 +122,7 @@ export function isDirectDownloadable(stream: Pick<PluginStream, 'type' | 'link'>
 }
 
 /**
- * 1DM engine supports BOTH Direct (MP4/MKV/WebM) AND HLS (.m3u8) streams
- * (Castle, AniFam, Net77, MovieBox, HiStream).
+ * Download engine supports BOTH Direct (MP4/MKV/WebM) AND HLS (.m3u8) MovieBox streams.
  */
 export function isDownloadSupported(stream: Pick<PluginStream, 'type' | 'link'>): boolean {
   const t = String(stream.type || '').toLowerCase();

@@ -1,16 +1,9 @@
 [
   {
-    "display_name": "Server 1",
+    "display_name": "MovieBox",
     "value": "moviebox",
     "version": "1.0.0",
     "type": "global",
-    "description": "MovieBox · 4K / 1080p MP4 & Hindi dubs"
-  },
-  {
-    "display_name": "Server 2",
-    "value": "castle",
-    "version": "1.0.0",
-    "type": "global",
-    "description": "Castle VIP · Multi-host HLS, Hindi & Marvel/Disney"
+    "description": "MovieBox · 4K / 1080p MP4, HLS & Hindi dubs"
   }
 ]

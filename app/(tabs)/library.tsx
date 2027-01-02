@@ -403,7 +403,7 @@ export default function LibraryScreen() {
                 [
                   { id: 'watchlist' as const, label: 'Saved' },
                   { id: 'history' as const, label: 'Continue' },
-                  { id: 'downloads' as const, label: activeJobsCount > 0 ? `1DM (${activeJobsCount})` : 'Downloads' },
+                  { id: 'downloads' as const, label: activeJobsCount > 0 ? `Downloads (${activeJobsCount})` : 'Downloads' },
                 ] as const
               ).map((t) => {
                 const active = tab === t.id;
@@ -497,11 +497,9 @@ export default function LibraryScreen() {
                         link: item.link,
                         image: item.image,
                         type: item.type,
-                        tag: item.tag || item.provider,
                       }}
                       width={posterWidth}
                       gap={0}
-                      providerLabel={item.tag || item.provider}
                       onPress={() =>
                         router.push({
                           pathname: '/details',
@@ -621,9 +619,9 @@ export default function LibraryScreen() {
                   <View style={[styles.emptyIcon, { backgroundColor: theme.emeraldSoft }]}>
                     <Download size={22} color={theme.emerald} />
                   </View>
-                  <Text style={[styles.emptyTitle, { color: theme.text }]}>No 1DM downloads yet</Text>
+                  <Text style={[styles.emptyTitle, { color: theme.text }]}>No downloads yet</Text>
                   <Text style={[styles.emptyDesc, { color: theme.textMuted }]}>
-                    Now AniFam, Castle & Net77 HLS streams download in parallel threads with pause/resume — tap Download on any stream or use Grab URL above.
+                    MovieBox MP4 & HLS streams download in parallel threads with pause/resume — tap Download on any title or use Grab URL above.
                   </Text>
                   <Pressable style={[styles.ctaBtn, { backgroundColor: theme.accent }]} onPress={() => router.push('/search')}>
                     <Compass size={15} color={theme.accentFg} />

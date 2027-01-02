@@ -68,7 +68,7 @@ export default function PlayerScreen() {
   );
   const [currentEpLabel, setCurrentEpLabel] = useState<string | undefined>(payload?.episodeTitle);
 
-  // Keep Sources list synced live when background Vega plugins finish after instant play
+  // Keep Sources list synced live while streams finish loading
   useEffect(() => {
     if (
       payload?.allStreams &&
@@ -763,9 +763,11 @@ export default function PlayerScreen() {
                         {s.server}
                       </Text>
                       <View style={styles.serverBadges}>
-                        <Text style={[styles.serverMeta, { color: theme.textMuted }]}>
-                          {s.providerName}
-                        </Text>
+                        {s.tag ? (
+                          <Text style={[styles.serverMeta, { color: theme.textMuted }]}>
+                            {s.tag}
+                          </Text>
+                        ) : null}
                         {/hindi|hin\b/i.test(`${s.server} ${(s.tags || []).join(' ')}`) ? (
                           <View style={[styles.miniChip, { backgroundColor: 'rgba(251,146,60,0.16)' }]}>
                             <Text style={[styles.miniChipText, { color: '#FDBA74' }]}>HINDI</Text>

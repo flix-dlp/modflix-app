@@ -74,6 +74,15 @@ export default function RootLayout() {
       input, textarea {
         min-width: 0;
         font-family: inherit;
+        outline: none;
+      }
+      button, [role="button"] {
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      *:focus-visible {
+        outline: 1.5px solid ${theme.accentBorder};
+        outline-offset: 2px;
       }
       * {
         scrollbar-width: none;

@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://flix-dlp.github.io/modflix-app/sitemap.xml
+Sitemap: https://flix-dlp.github.io/modflix/sitemap.xml

@@ -5,6 +5,7 @@ import {
   BASE_URL,
   DEFAULT_UA,
   H5_API_BASE,
+  H5_ORIGIN,
   baseMediaUrl,
   fetchTvBffFallback,
   isUsableMovieBoxStream,
@@ -110,8 +111,6 @@ async function resolveTargetStreams(
 ): Promise<(Stream & { _score: number })[]> {
   const isSeries = !isMovie;
   const watchQs = `id=${encodeURIComponent(target.subjectId)}&type=%2Fmovie%2Fdetail&detailSe=${isSeries ? se : ''}&detailEp=${isSeries ? ep : ''}&lang=en`;
-  const referer = `${BASE_URL}/movies/${target.detailPath}?${watchQs}`;
-
   const params: [string, string][] = [
     ['subjectId', target.subjectId],
     ['detailPath', target.detailPath],
@@ -120,19 +119,21 @@ async function resolveTargetStreams(
     params.push(['se', String(se)], ['ep', String(ep)]);
   }
 
-  const reqHeaders: Record<string, string> = {
-    Cookie: 'token=',
-    Accept: 'application/json',
-    'User-Agent': DEFAULT_UA,
-    'x-client-info': JSON.stringify({ timezone: 'Asia/Colombo' }),
-    'x-source': '',
-    Referer: referer,
-    Origin: BASE_URL,
-    'X-Request-Lang': 'en',
-  };
-
   let sources: any[] = [];
+  let workingReferer = `${BASE_URL}/movies/${target.detailPath}?${watchQs}`;
   for (const apiBase of [BASE_URL, H5_API_BASE]) {
+    const origin = apiBase === BASE_URL ? BASE_URL : H5_ORIGIN;
+    const hostReferer = `${origin}/movies/${target.detailPath}?${watchQs}`;
+    const reqHeaders: Record<string, string> = {
+      Cookie: 'token=',
+      Accept: 'application/json',
+      'User-Agent': DEFAULT_UA,
+      'x-client-info': JSON.stringify({ timezone: 'Asia/Colombo' }),
+      'x-source': '',
+      Referer: hostReferer,
+      Origin: origin,
+      'X-Request-Lang': 'en',
+    };
     try {
       const { status, data: json } = await fetchPlayV2(
         apiBase,
@@ -150,12 +151,15 @@ async function resolveTargetStreams(
       const usable = raw.filter((s) => isUsableMovieBoxStream(s, isSeries));
       if (usable.length > 0) {
         sources = usable;
+        workingReferer = hostReferer;
         break;
       }
     } catch {
       // Try next host
     }
   }
+
+  const referer = workingReferer;
 
   if (sources.length === 0) {
     sources = await fetchTvBffFallback(

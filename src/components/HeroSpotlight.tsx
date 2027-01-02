@@ -104,13 +104,22 @@ export function HeroSpotlight({
           direction="vertical"
           colors={[
             rgbaFromHex(bgSolid, 0.04),
-            rgbaFromHex(bgSolid, 0.12),
-            rgbaFromHex(bgSolid, 0.36),
-            rgbaFromHex(bgSolid, 0.82),
+            rgbaFromHex(bgSolid, 0.14),
+            rgbaFromHex(bgSolid, 0.42),
+            rgbaFromHex(bgSolid, 0.86),
             bgSolid,
           ]}
           offsets={[0, 0.3, 0.56, 0.82, 1]}
         />
+
+        {/* Soft top scrim so the floating brand header stays legible over bright posters */}
+        <View pointerEvents="none" style={styles.topScrim}>
+          <ScrimGradient
+            direction="vertical"
+            colors={[rgbaFromHex(bgSolid, 0.62), rgbaFromHex(bgSolid, 0)]}
+            offsets={[0, 1]}
+          />
+        </View>
 
         {/* Invisible prev/next tap zones */}
         {items.length > 1 ? (
@@ -171,6 +180,12 @@ export function HeroSpotlight({
               </>
             ) : null}
           </View>
+
+          {hero.description ? (
+            <Text style={styles.heroDesc} numberOfLines={2}>
+              {hero.description}
+            </Text>
+          ) : null}
 
           {/* Hero action pill row */}
           <View style={styles.ctaRow}>
@@ -273,6 +288,7 @@ const styles = StyleSheet.create({
   bleedOuter: { width: '100%' },
   cardOuter: { paddingHorizontal: 14, paddingBottom: 6, width: '100%' },
   heroFrame: { width: '100%', overflow: 'hidden', justifyContent: 'flex-end' },
+  topScrim: { position: 'absolute', top: 0, left: 0, right: 0, height: 112, zIndex: 1 },
   tapLeft: { position: 'absolute', top: 0, left: 0, bottom: 180, width: '32%', zIndex: 2 },
   tapRight: { position: 'absolute', top: 0, right: 0, bottom: 180, width: '32%', zIndex: 2 },
   contentStage: {
@@ -328,6 +344,14 @@ const styles = StyleSheet.create({
   },
   imdbTagText: { color: '#000', fontSize: 9.5, fontWeight: '900', letterSpacing: -0.2 },
   imdbScore: { color: '#FFFFFF', fontSize: 12.5, fontWeight: '700' },
+  heroDesc: {
+    color: 'rgba(255,255,255,0.72)',
+    fontSize: 12.5,
+    lineHeight: 18,
+    textAlign: 'center',
+    maxWidth: 420,
+    paddingHorizontal: 6,
+  },
   ctaRow: {
     flexDirection: 'row',
     alignItems: 'center',

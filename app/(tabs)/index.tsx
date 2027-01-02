@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { ChevronRight, RefreshCw, X } from 'lucide-react-native';
+import { ChevronRight, RefreshCw, Search as SearchIcon, X } from 'lucide-react-native';
 import { ContinueCard } from '@/components/ContinueCard';
 import { HeroSpotlight } from '@/components/HeroSpotlight';
 import { MediaCard } from '@/components/MediaCard';
@@ -58,9 +58,9 @@ function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promi
 }
 
 /**
- * Built-in Local Engine Home Screen (AnyFilm-style):
- * - Loads catalog rails, hero spotlight, and genres directly from Server 1 & Server 2.
- * - Zero remote plugin manifest, zero TMDB dependency.
+ * MovieBox Home Screen (AnyFilm-style built-in local engine):
+ * - Loads catalog rails, hero spotlight, and genres directly from MovieBox.
+ * - Zero multi-server clutter, zero remote plugin manifest, zero TMDB dependency.
  */
 export default function HomeScreen() {
   const router = useRouter();
@@ -80,7 +80,6 @@ export default function HomeScreen() {
   const manifestUrl = useAppStore((s) => s.manifestUrl);
   const devProxyUrl = useAppStore((s) => s.devProxyUrl);
   const activeProviderId = useAppStore((s) => s.activeProviderId);
-  const disabledProviderIds = useAppStore((s) => s.disabledProviderIds);
   const continueWatching = useAppStore((s) => s.continueWatching);
   const watchlist = useAppStore((s) => s.watchlist);
 
@@ -90,7 +89,6 @@ export default function HomeScreen() {
   const toggleWatchlist = useAppStore((s) => s.toggleWatchlist);
   const removeProgress = useAppStore((s) => s.removeProgress);
 
-  const [enabledPlugins, setEnabledPlugins] = useState<PluginManifestEntry[]>([]);
   const [activeEntry, setActiveEntry] = useState<PluginManifestEntry | null>(null);
   const [genres, setGenres] = useState<PluginCatalog[]>([]);
   const [rows, setRows] = useState<CatalogRow[]>([]);
@@ -132,19 +130,14 @@ export default function HomeScreen() {
         if (seq !== reqSeqRef.current) return;
 
         setManifestEntries(manifest);
-        const enabled = manifest.filter((p) => !disabledProviderIds.includes(p.value));
-        setEnabledPlugins(enabled);
-
-        if (enabled.length === 0) {
+        const chosen = manifest.find((p) => p.value === 'moviebox') || manifest[0];
+        if (!chosen) {
           setActiveEntry(null);
           setRows([]);
           setGenres([]);
-          setError('No servers are enabled. Enable Server 1 or Server 2 in Settings.');
+          setError('MovieBox catalog is currently unavailable. Please retry.');
           return;
         }
-
-        const wantedId = overrideProviderId || activeProviderId;
-        const chosen = enabled.find((p) => p.value === wantedId) || enabled[0];
         setActiveEntry(chosen);
         if (chosen.value !== activeProviderId) {
           setActiveProviderId(chosen.value);
@@ -200,13 +193,13 @@ export default function HomeScreen() {
         if (!hasEmitted && populated.length === 0) {
           setError(
             firstErrMsg
-              ? `${chosen.display_name}: ${firstErrMsg}`
-              : `No titles returned from ${chosen.display_name}. Try switching plugins or retry.`
+              ? `MovieBox: ${firstErrMsg}`
+              : 'No titles returned from MovieBox. Check your connection and retry.'
           );
         }
       } catch (e: any) {
         if (seq === reqSeqRef.current) {
-          setError(e?.message || 'Failed to load servers');
+          setError(e?.message || 'Failed to load MovieBox');
         }
       } finally {
         if (seq === reqSeqRef.current) {
@@ -218,7 +211,6 @@ export default function HomeScreen() {
     [
       getEffectiveManifestUrl,
       setManifestEntries,
-      disabledProviderIds,
       activeProviderId,
       setActiveProviderId,
       pluginSource,
@@ -249,11 +241,6 @@ export default function HomeScreen() {
   const hero = heroItems[heroIdx % Math.max(1, heroItems.length)];
   const heroKey = hero && activeEntry ? `${activeEntry.value}:${hero.link}` : '';
   const heroSaved = Boolean(hero && activeEntry && watchlistKeys.has(heroKey));
-
-  const onSwitchPlugin = (entry: PluginManifestEntry) => {
-    if (entry.value === activeEntry?.value) return;
-    setActiveProviderId(entry.value);
-  };
 
   const onSelectGenre = async (genreTitle: string, filter?: string) => {
     setActiveGenre(genreTitle);
@@ -361,41 +348,7 @@ export default function HomeScreen() {
         {loading ? (
           <HomeSkeleton heroHeight={heroHeight} cardMode={heroStyle === 'card'} />
         ) : error ? (
-          <View style={[styles.errorWrap, { paddingTop: insets.top + 88 }]}>
-            {enabledPlugins.length > 1 ? (
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.errorPluginsRail}
-              >
-                {enabledPlugins.map((entry) => {
-                  const selected = entry.value === activeEntry?.value;
-                  return (
-                    <Pressable
-                      key={entry.value}
-                      onPress={() => onSwitchPlugin(entry)}
-                      style={[
-                        styles.pluginPill,
-                        {
-                          backgroundColor: selected ? theme.accent : theme.bgElevated,
-                          borderColor: selected ? theme.accent : theme.cardBorderStrong,
-                        },
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.pluginPillText,
-                          { color: selected ? theme.accentFg : theme.textSecondary },
-                        ]}
-                      >
-                        {entry.display_name}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </ScrollView>
-            ) : null}
-
+          <View style={[styles.errorWrap, { paddingTop: insets.top + 112 }]}>
             <View
               style={[
                 styles.errorCard,
@@ -403,31 +356,16 @@ export default function HomeScreen() {
               ]}
             >
               <Text style={[styles.errorTitle, { color: theme.text }]}>
-                Couldn&apos;t load {activeEntry?.display_name || 'servers'}
+                Couldn&apos;t load MovieBox
               </Text>
               <Text style={[styles.errorText, { color: theme.textMuted }]}>{error}</Text>
-              <View style={{ flexDirection: 'row', gap: 9, marginTop: 8 }}>
-                <Pressable
-                  style={[styles.retryBtn, { backgroundColor: theme.accent }]}
-                  onPress={() => load(true)}
-                >
-                  <RefreshCw size={14} color={theme.accentFg} />
-                  <Text style={[styles.retryText, { color: theme.accentFg }]}>Retry</Text>
-                </Pressable>
-                <Pressable
-                  style={[
-                    styles.retryBtn,
-                    {
-                      backgroundColor: theme.card,
-                      borderWidth: 1,
-                      borderColor: theme.cardBorderStrong,
-                    },
-                  ]}
-                  onPress={() => router.push('/settings')}
-                >
-                  <Text style={[styles.retryText, { color: theme.text }]}>Servers</Text>
-                </Pressable>
-              </View>
+              <Pressable
+                style={[styles.retryBtn, { backgroundColor: theme.accent, marginTop: 8 }]}
+                onPress={() => load(true)}
+              >
+                <RefreshCw size={14} color={theme.accentFg} />
+                <Text style={[styles.retryText, { color: theme.accentFg }]}>Retry</Text>
+              </Pressable>
             </View>
           </View>
         ) : (
@@ -435,10 +373,10 @@ export default function HomeScreen() {
             <HeroSpotlight
               items={heroItems}
               activeIndex={heroIdx}
-              providerName={activeEntry?.display_name}
+              providerName="MovieBox"
               heroStyle={heroStyle}
               heroHeight={heroHeight}
-              topInset={insets.top}
+              topInset={insets.top + 48}
               isSaved={heroSaved}
               autoPlaying={autoPlaying}
               onSelectIndex={setHeroIdx}
@@ -448,42 +386,7 @@ export default function HomeScreen() {
             />
 
             <View style={styles.content}>
-              {/* Vega Plugin Switcher Rail */}
-              {enabledPlugins.length > 1 ? (
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.pluginRail}
-                >
-                  {enabledPlugins.map((entry) => {
-                    const selected = entry.value === activeEntry?.value;
-                    return (
-                      <Pressable
-                        key={entry.value}
-                        onPress={() => onSwitchPlugin(entry)}
-                        style={[
-                          styles.pluginPill,
-                          {
-                            backgroundColor: selected ? theme.accent : theme.bgElevated,
-                            borderColor: selected ? theme.accent : theme.cardBorderStrong,
-                          },
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.pluginPillText,
-                            { color: selected ? theme.accentFg : theme.textSecondary },
-                          ]}
-                        >
-                          {entry.display_name}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </ScrollView>
-              ) : null}
-
-              {/* Plugin Genre Filter Pills */}
+              {/* Genre Filter Pills */}
               {genres.length > 0 ? (
                 <ScrollView
                   horizontal
@@ -557,6 +460,33 @@ export default function HomeScreen() {
 
                   {genreLoading ? (
                     <SearchSkeleton count={gridCols * 2} />
+                  ) : genreItems.length === 0 ? (
+                    <View
+                      style={[
+                        styles.errorCard,
+                        {
+                          marginHorizontal: padX,
+                          alignSelf: 'center',
+                          backgroundColor: theme.bgElevated,
+                          borderColor: theme.cardBorder,
+                        },
+                      ]}
+                    >
+                      <Text style={[styles.errorTitle, { color: theme.text }]}>
+                        No titles found
+                      </Text>
+                      <Text style={[styles.errorText, { color: theme.textMuted }]}>
+                        Try another genre or reset to browse all MovieBox rows.
+                      </Text>
+                      <Pressable
+                        style={[styles.retryBtn, { backgroundColor: theme.accent, marginTop: 4 }]}
+                        onPress={() => onSelectGenre('All')}
+                      >
+                        <Text style={[styles.retryText, { color: theme.accentFg }]}>
+                          Show All
+                        </Text>
+                      </Pressable>
+                    </View>
                   ) : (
                     <View style={[styles.wrapGrid, { paddingHorizontal: padX, columnGap: gridGap }]}>
                       {genreItems.map((post, idx) => (
@@ -581,9 +511,24 @@ export default function HomeScreen() {
                   {continueWatching.length > 0 ? (
                     <View style={styles.section}>
                       <View style={styles.sectionHead}>
-                        <Text style={[styles.sectionTitle, { color: theme.text }]}>
-                          Continue Watching
-                        </Text>
+                        <View style={styles.sectionTitleGroup}>
+                          <Text style={[styles.sectionTitle, { color: theme.text }]}>
+                            Continue Watching
+                          </Text>
+                          <Text style={[styles.sectionCount, { color: theme.textMuted }]}>
+                            {continueWatching.length}
+                          </Text>
+                        </View>
+                        <Pressable
+                          hitSlop={8}
+                          style={styles.seeAllBtn}
+                          onPress={() => router.push('/library')}
+                        >
+                          <Text style={[styles.seeAllText, { color: theme.textMuted }]}>
+                            Library
+                          </Text>
+                          <ChevronRight size={14} color={theme.textMuted} />
+                        </Pressable>
                       </View>
                       <FlatList
                         horizontal
@@ -617,7 +562,7 @@ export default function HomeScreen() {
                     const isTopTen = rowIndex === 0 && row.items.length >= 3;
                     const displayItems = isTopTen ? row.items.slice(0, 10) : row.items;
                     const displayTitle = isTopTen
-                      ? `Top ${displayItems.length} · ${activeEntry?.display_name || 'Today'}`
+                      ? `Top ${displayItems.length} Today`
                       : row.title;
                     return (
                       <View key={row.key} style={styles.section}>
@@ -667,12 +612,73 @@ export default function HomeScreen() {
                       </View>
                     );
                   })}
+
+                  <View style={styles.homeFooter}>
+                    <View style={[styles.footerDot, { backgroundColor: theme.emerald }]} />
+                    <Text style={[styles.homeFooterText, { color: theme.textSubtle }]}>
+                      ModFlix · Powered by MovieBox
+                    </Text>
+                  </View>
                 </>
               )}
             </View>
           </>
         )}
       </ScrollView>
+
+      {/* Floating Top Bar */}
+      <View
+        pointerEvents="box-none"
+        style={[
+          styles.topBar,
+          {
+            paddingTop: Math.max(insets.top, 10) + 6,
+            backgroundColor: scrolledDown ? rgbaFromHex(theme.bg, 0.88) : 'transparent',
+            borderBottomColor: scrolledDown ? theme.cardBorder : 'transparent',
+          },
+          scrolledDown && Platform.OS === 'web'
+            ? ({ backdropFilter: 'blur(20px)', WebkitBackdropFilter: 'blur(20px)' } as any)
+            : null,
+        ]}
+      >
+        <View style={styles.brandRow}>
+          <Text style={styles.brandText}>ModFlix</Text>
+          <View style={styles.sourcePill}>
+            <View style={[styles.sourceDot, { backgroundColor: theme.emerald }]} />
+            <Text style={styles.sourcePillText}>MovieBox</Text>
+          </View>
+        </View>
+        <View style={styles.topActions}>
+          {Platform.OS === 'web' ? (
+            <Pressable
+              accessibilityLabel="Refresh MovieBox catalog"
+              hitSlop={8}
+              style={({ pressed }) => [
+                styles.topIconBtn,
+                pressed && { opacity: 0.78, transform: [{ scale: 0.94 }] },
+                ({ backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)', cursor: 'pointer' } as any),
+              ]}
+              onPress={() => load(true)}
+            >
+              <RefreshCw size={15} color="#FFFFFF" />
+            </Pressable>
+          ) : null}
+          <Pressable
+            accessibilityLabel="Search MovieBox"
+            hitSlop={8}
+            style={({ pressed }) => [
+              styles.topIconBtn,
+              pressed && { opacity: 0.78, transform: [{ scale: 0.94 }] },
+              Platform.OS === 'web'
+                ? ({ backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)', cursor: 'pointer' } as any)
+                : null,
+            ]}
+            onPress={() => router.push('/search')}
+          >
+            <SearchIcon size={17} color="#FFFFFF" />
+          </Pressable>
+        </View>
+      </View>
 
       <Modal
         visible={Boolean(expandedRow)}
@@ -733,16 +739,67 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1 },
   ambientWrap: { position: 'absolute', top: 0, left: 0, right: 0, overflow: 'hidden' },
-  content: { width: '100%', maxWidth: 1200, alignSelf: 'center', paddingTop: 6 },
-  pluginRail: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 10, gap: 7 },
-  errorPluginsRail: { paddingBottom: 16, gap: 7 },
-  pluginPill: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: radius.pill,
-    borderWidth: 1,
+  topBar: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 20,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingBottom: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  pluginPillText: { fontSize: 12.5, fontWeight: '700' },
+  brandRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  brandText: {
+    color: '#FFFFFF',
+    fontSize: 20,
+    fontWeight: '900',
+    letterSpacing: -0.6,
+    textShadowColor: 'rgba(0,0,0,0.65)',
+    textShadowOffset: { width: 0, height: 2 },
+    textShadowRadius: 10,
+  },
+  sourcePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 8,
+    paddingVertical: 3.5,
+    borderRadius: radius.pill,
+    backgroundColor: 'rgba(0,0,0,0.48)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.16)',
+  },
+  sourceDot: { width: 6, height: 6, borderRadius: 3 },
+  sourcePillText: {
+    color: 'rgba(255,255,255,0.9)',
+    fontSize: 10.5,
+    fontWeight: '700',
+    letterSpacing: 0.2,
+  },
+  topActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  topIconBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: 'rgba(0,0,0,0.48)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.18)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  content: { width: '100%', maxWidth: 1200, alignSelf: 'center', paddingTop: 12 },
   genreRail: { paddingHorizontal: 16, paddingTop: 2, paddingBottom: 20, gap: 7 },
   genreChip: { paddingHorizontal: 13, paddingVertical: 6.5, borderRadius: radius.pill, borderWidth: 1 },
   genreText: { fontSize: 12, fontWeight: '700' },
@@ -824,4 +881,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   sheetGrid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 10, paddingBottom: 12 },
+  homeFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+    paddingTop: 4,
+    paddingBottom: 10,
+  },
+  footerDot: { width: 5, height: 5, borderRadius: 2.5, opacity: 0.85 },
+  homeFooterText: { fontSize: 11.5, fontWeight: '600', letterSpacing: 0.25 },
 });

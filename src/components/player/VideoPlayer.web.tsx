@@ -76,7 +76,7 @@ export const VideoPlayer = forwardRef<UnifiedPlayerRef, UnifiedPlayerProps>(
       const out: PlayerTrack[] = [];
       const hls = hlsRef.current;
 
-      // 1. Embedded HLS audio tracks (Net77, Castle, AniFam multi-audio masters)
+      // 1. Embedded HLS audio tracks (multi-audio masters)
       if (hls && Array.isArray(hls.audioTracks) && hls.audioTracks.length > 0) {
         const curAudio = hls.audioTrack;
         hls.audioTracks.forEach((t: any, idx: number) => {

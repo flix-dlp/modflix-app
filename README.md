@@ -9,8 +9,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/flix-dlp/modflix-app/releases/latest/download/app-release.apk"><img src="https://img.shields.io/badge/Download_APK-v1.0.5-E50914.svg?style=for-the-badge&logo=android&logoColor=white" alt="Download ModFlix APK" /></a>
-  <a href="https://flix-dlp.github.io/modflix-app/"><img src="https://img.shields.io/badge/Official_Website-ModFlix-1E88E5.svg?style=for-the-badge&logo=googlechrome&logoColor=white" alt="ModFlix Website" /></a>
+  <a href="https://github.com/flix-dlp/modflix/releases/latest/download/app-release.apk"><img src="https://img.shields.io/badge/Download_APK-v1.0.5-E50914.svg?style=for-the-badge&logo=android&logoColor=white" alt="Download ModFlix APK" /></a>
+  <a href="https://flix-dlp.github.io/modflix/"><img src="https://img.shields.io/badge/Official_Website-ModFlix-1E88E5.svg?style=for-the-badge&logo=googlechrome&logoColor=white" alt="ModFlix Website" /></a>
   <a href="https://t.me/modflixOfficial"><img src="https://img.shields.io/badge/Telegram-@modflixOfficial-26A5E4.svg?style=for-the-badge&logo=telegram&logoColor=white" alt="Join ModFlix Telegram" /></a>
   <img src="https://img.shields.io/badge/Engine-Built--in_Local_Servers-7C3AED.svg?style=for-the-badge&logo=android&logoColor=white" alt="Built-in Local Servers" />
 </p>
@@ -25,25 +25,24 @@
 
 ---
 
-**ModFlix** is a zero-VPS, ad-free mobile and web streaming app for watching **movies, web series, and anime** in HD/4K — with **offline downloads**, **external subtitle sync**, and **native external video player support**. Powered by **Expo**, **React Native**, **TypeScript**, **`expo-video` (ExoPlayer)**, and an **AnyFilm-style built-in local engine** with **Server 1 (MovieBox)** & **Server 2 (Castle VIP)** — **no external plugins or TMDB required**.
+**ModFlix** is a zero-VPS, ad-free mobile and web streaming app for watching **movies, web series, and anime** in HD/4K — with **offline downloads**, **external subtitle sync**, and **native external video player support**. Powered by **Expo**, **React Native**, **TypeScript**, **`expo-video` (ExoPlayer)**, and an **AnyFilm-style built-in MovieBox engine** — **no external plugins or TMDB required**.
 
 > [!WARNING]
 > **Official Sources & Security Notice:**
-> Our official GitHub repository ([`flix-dlp/modflix-app`](https://github.com/flix-dlp/modflix-app)), our official plugin repository ([`flix-dlp/vega-providers`](https://github.com/flix-dlp/vega-providers)), and our official Telegram channel (**[@modflixOfficial](https://t.me/modflixOfficial)**) are the **only official sources** for ModFlix. APKs downloaded from third-party websites or mirrors may be modified and could contain **viruses or malware**. Always download directly from [GitHub Releases](https://github.com/flix-dlp/modflix-app/releases/latest) or **[@modflixOfficial](https://t.me/modflixOfficial)**.
+> Our official GitHub repository ([`flix-dlp/modflix`](https://github.com/flix-dlp/modflix)), our official plugin repository ([`flix-dlp/vega-providers`](https://github.com/flix-dlp/vega-providers)), and our official Telegram channel (**[@modflixOfficial](https://t.me/modflixOfficial)**) are the **only official sources** for ModFlix. APKs downloaded from third-party websites or mirrors may be modified and could contain **viruses or malware**. Always download directly from [GitHub Releases](https://github.com/flix-dlp/modflix/releases/latest) or **[@modflixOfficial](https://t.me/modflixOfficial)**.
 
 ---
 
 ## 🌟 Key Features
 
-### 🎬 Built-in Local Servers (Zero Plugins · Zero TMDB)
-* **Direct In-App Engine**: Works directly out of the box inside the APK with **Server 1** (`MovieBox`) and **Server 2** (`Castle VIP`) compiled directly into the app — zero remote plugin manifests, zero dynamic eval, zero TMDB dependency.
-* **Strict Single-Server Filtering**: Selecting a server keeps Streams and Downloads locked strictly to that server — no unwanted mixing from other sources.
+### 🎬 Built-in MovieBox Engine (Zero Plugins · Zero TMDB)
+* **Direct In-App Engine**: Works directly out of the box inside the APK with **MovieBox** compiled directly into the app — zero remote plugin manifests, zero dynamic eval, zero TMDB dependency.
+* **Clean Single-Source UX**: No confusing multi-server switchers or clutter — Home, Search, Details, and Player talk directly to MovieBox.
 * **Fast Categorized Home**: Loads all 11 MovieBox `operatingList` rows (220 titles) from a single cached request.
 
-| Server | Source | Highlights |
+| Source | Engine | Highlights |
 | :--- | :--- | :--- |
-| **Server 1** | MovieBox | Native `h5-api` + encrypted `play/v2` + TV BFF fallback & Hindi dubs (up to 4K MP4) |
-| **Server 2** | Castle VIP | Multi-host HLS failover, AES-128 decrypt, Hindi/English & Marvel/Disney titles |
+| **MovieBox** | Built-in | Native `h5-api` + encrypted `play/v2` + TV BFF fallback & Hindi dubs (up to 4K MP4 / HLS) |
 
 ### ⚡ Advanced Video Player & External Player Support
 * **Android Playback (`expo-video` / ExoPlayer)**: Smooth hardware-accelerated playback with **Picture-in-Picture (PiP)** and background playback support.
@@ -58,7 +57,7 @@
 ### 🖼️ Smart Image Mirror & Dark Cinematic UI
 * **ISP-Resilient Artwork (`SmartImage`)**: Routes TMDB artwork through Cloudflare `wsrv.nl` first with automatic direct fallback and `memory-disk` caching so posters/backdrops load reliably even when `image.tmdb.org` or `media.themoviedb.org` is blocked.
 * **OLED Dark Theme**: Pure black cinematic theme with Hero Spotlight, skeleton loading states, and clean bottom navigation.
-* **In-App Updates & Community Alerts**: Checks [`update.json`](https://raw.githubusercontent.com/flix-dlp/modflix-app/main/update.json) automatically to notify older APK versions, plus quick access to **[@modflixOfficial](https://t.me/modflixOfficial)**.
+* **In-App Updates & Community Alerts**: Checks [`update.json`](https://raw.githubusercontent.com/flix-dlp/modflix/main/update.json) automatically to notify older APK versions, plus quick access to **[@modflixOfficial](https://t.me/modflixOfficial)**.
 
 ---
 
@@ -83,7 +82,7 @@
   ```
 - **In-App Update Feed:**
   ```text
-  https://raw.githubusercontent.com/flix-dlp/modflix-app/main/update.json
+  https://raw.githubusercontent.com/flix-dlp/modflix/main/update.json
   ```
 
 ---
@@ -91,7 +90,7 @@
 ## 🚀 Setup & Installation
 
 ### Android APK (`v1.0.5` · `arm64-v8a`)
-1. Download directly: **[app-release.apk](https://github.com/flix-dlp/modflix-app/releases/latest/download/app-release.apk)** — or visit **[GitHub Releases](https://github.com/flix-dlp/modflix-app/releases/latest)** / **[@modflixOfficial](https://t.me/modflixOfficial)**.
+1. Download directly: **[app-release.apk](https://github.com/flix-dlp/modflix/releases/latest/download/app-release.apk)** — or visit **[GitHub Releases](https://github.com/flix-dlp/modflix/releases/latest)** / **[@modflixOfficial](https://t.me/modflixOfficial)**.
 2. Enable *"Install from unknown sources"* in your Android settings if prompted.
 3. Install, open **ModFlix**, and start streaming.
 
@@ -127,8 +126,8 @@ npm run dev:web
 
 ### 1. Clone the Repository
 ```bash
-git clone https://github.com/flix-dlp/modflix-app.git
-cd modflix-app
+git clone https://github.com/flix-dlp/modflix.git
+cd modflix
 npm ci
 ```
 
@@ -168,11 +167,11 @@ Push to `main` or push a `v*` tag to trigger `.github/workflows/android-apk.yml`
 
 ## 📊 Star History
 
-<a href="https://www.star-history.com/?repos=flix-dlp%2Fmodflix-app&type=date&legend=top-left">
+<a href="https://www.star-history.com/?repos=flix-dlp%2Fmodflix&type=date&legend=top-left">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=flix-dlp/modflix-app&type=date&theme=dark&legend=top-left" />
-    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=flix-dlp/modflix-app&type=date&legend=top-left" />
-    <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=flix-dlp/modflix-app&type=date&legend=top-left" />
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=flix-dlp/modflix&type=date&theme=dark&legend=top-left" />
+    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=flix-dlp/modflix&type=date&legend=top-left" />
+    <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=flix-dlp/modflix&type=date&legend=top-left" />
   </picture>
 </a>
 
