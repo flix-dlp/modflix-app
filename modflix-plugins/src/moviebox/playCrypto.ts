@@ -892,7 +892,7 @@ async function getSession(
   baseUrl: string,
   headers: Record<string, string>,
   providerContext: ProviderContext,
-  signal?: AbortSignal
+  _signal?: AbortSignal
 ): Promise<CryptoSession | null> {
   const existing = sessionCache.get(baseUrl);
   if (existing && existing.expiresAt * 1000 > Date.now() + existing.serverTimeOffsetMs + 10000) {
@@ -900,11 +900,13 @@ async function getSession(
   }
   let pending = pendingNegotiations.get(baseUrl);
   if (!pending) {
-    pending = negotiateSession(baseUrl, headers, providerContext, signal)
+    // Do NOT bind a single caller's AbortSignal to shared session negotiation
+    pending = negotiateSession(baseUrl, headers, providerContext)
       .then((sess) => {
         if (sess) sessionCache.set(baseUrl, sess);
         return sess;
       })
+      .catch(() => null)
       .finally(() => {
         pendingNegotiations.delete(baseUrl);
       });

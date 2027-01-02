@@ -87,6 +87,19 @@ function createProviderContext(providerId: string) {
     ) => {
       const ms = options?.timeoutMs || 15000;
       const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const externalSignal = options?.signal;
+      const onExternalAbort = () => {
+        try {
+          ctrl?.abort();
+        } catch {}
+      };
+      if (externalSignal) {
+        if (externalSignal.aborted) {
+          onExternalAbort();
+        } else {
+          externalSignal.addEventListener?.('abort', onExternalAbort, { once: true });
+        }
+      }
       const timer = setTimeout(() => {
         try {
           ctrl?.abort();
@@ -99,7 +112,7 @@ function createProviderContext(providerId: string) {
           headers: options?.headers,
           body: options?.body,
           redirect: options?.redirect || 'follow',
-          signal: options?.signal || ctrl?.signal,
+          signal: ctrl?.signal || externalSignal,
         });
         const hdrObj: Record<string, string> = {};
         if (typeof res.headers?.forEach === 'function') {
@@ -141,6 +154,11 @@ function createProviderContext(providerId: string) {
         };
       } finally {
         clearTimeout(timer);
+        if (externalSignal) {
+          try {
+            externalSignal.removeEventListener?.('abort', onExternalAbort);
+          } catch {}
+        }
       }
     },
   };

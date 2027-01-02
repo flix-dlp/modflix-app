@@ -176,7 +176,7 @@ function isUnauthorized(status: number, bodyText: string, json: any): boolean {
 
 export async function fetchH5Bearer(
   providerContext: ProviderContext,
-  signal?: AbortSignal,
+  _signal?: AbortSignal,
   forceNew = false
 ): Promise<string | null> {
   if (!forceNew && h5BearerCache && h5BearerCache.expiresAt > Date.now()) {
@@ -187,6 +187,8 @@ export async function fetchH5Bearer(
     return res?.token || null;
   }
 
+  // NOTE: Do NOT bind a single caller's AbortSignal to the shared token fetch,
+  // otherwise typing a 2nd search character or leaving a screen aborts it for everyone!
   const task = (async (): Promise<{ token: string; base: string } | null> => {
     const notes: string[] = [];
     for (const apiBase of H5_API_HOSTS) {
@@ -204,7 +206,6 @@ export async function fetchH5Bearer(
             'X-Client-Token': buildH5ClientToken(),
           },
           timeoutMs: 12000,
-          signal,
         });
         if (!res.ok) {
           notes.push(`${apiBase} HTTP ${res.status}`);
@@ -241,13 +242,14 @@ export async function fetchH5Bearer(
 
 export async function fetchHomeJsonH5(
   providerContext: ProviderContext,
-  signal?: AbortSignal
+  _signal?: AbortSignal
 ): Promise<any | null> {
   if (h5HomeJsonCache && h5HomeJsonCache.expiresAt > Date.now()) {
     return h5HomeJsonCache.data;
   }
   if (h5HomeInflight) return h5HomeInflight;
 
+  // Shared cache request must never be aborted by a single caller's AbortSignal
   const task = (async () => {
     const notes: string[] = [];
     for (const apiBase of H5_API_HOSTS) {
@@ -265,7 +267,6 @@ export async function fetchHomeJsonH5(
             'X-Client-Token': buildH5ClientToken(),
           },
           timeoutMs: 12000,
-          signal,
         });
         if (!res.ok) {
           notes.push(`${apiBase} HTTP ${res.status}`);
@@ -392,9 +393,14 @@ export async function h5ApiJson(
           errs.push(`${apiBase} HTTP ${res.status}${json?.message ? `: ${json.message}` : ''}`);
           break;
         }
+        if (json && typeof json.code === 'number' && json.code !== 0) {
+          errs.push(`${apiBase} API ${json.code}${json?.message ? `: ${json.message}` : ''}`);
+          break;
+        }
         lastH5Error = '';
         return json;
       } catch (e: any) {
+        if (options.signal?.aborted) throw e;
         errs.push(`${apiBase} ${e?.message || 'network error'}`);
         break;
       }
@@ -633,6 +639,7 @@ async function fetchTvBearer(
   }
   if (!forceNew && tvBearerInflight) return tvBearerInflight;
 
+  // Shared TV visitor token must not be aborted by one caller
   const task = (async () => {
     try {
       const res = await tvSignedRequest(
@@ -641,8 +648,7 @@ async function fetchTvBearer(
         [],
         '{}',
         null,
-        providerContext,
-        signal
+        providerContext
       );
       const token = res.json?.data?.token;
       if (!res.ok || !token || typeof token !== 'string') return null;
