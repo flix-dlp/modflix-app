@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  AppState,
   Linking,
   Modal,
   NativeModules,
@@ -12,6 +13,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import * as ScreenOrientation from 'expo-screen-orientation';
@@ -142,21 +144,48 @@ export default function PlayerScreen() {
     return () => clearTimeout(t);
   }, [controlsVisible, isPlaying, isBuffering, modalOpen, serverModal, episodesModal, locked, activityTick]);
 
-  // Native orientation & keep-awake
+  // Native orientation, keep-awake & sticky immersive fullscreen (hide status + nav bars)
   useEffect(() => {
+    const applyImmersive = (enabled: boolean) => {
+      if (Platform.OS === 'android') {
+        try {
+          NativeModules.ExternalPlayerModule?.setImmersiveMode?.(enabled)?.catch?.(() => {});
+        } catch {}
+      }
+    };
+
     if (Platform.OS !== 'web') {
       activateKeepAwakeAsync('modflix-player').catch(() => {});
       ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE).catch(() => {});
+      applyImmersive(true);
     }
+
+    const appSub =
+      Platform.OS === 'android'
+        ? AppState.addEventListener('change', (state) => {
+            if (state === 'active') applyImmersive(true);
+          })
+        : null;
+
     return () => {
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+      appSub?.remove();
       if (Platform.OS !== 'web') {
+        applyImmersive(false);
         deactivateKeepAwake('modflix-player').catch(() => {});
         ScreenOrientation.unlockAsync().catch(() => {});
       }
       playerRef.current?.prepareForExit().catch(() => {});
     };
   }, []);
+
+  // Re-assert immersive fullscreen whenever controls auto-hide on Android
+  useEffect(() => {
+    if (Platform.OS !== 'android' || controlsVisible) return;
+    try {
+      NativeModules.ExternalPlayerModule?.setImmersiveMode?.(true)?.catch?.(() => {});
+    } catch {}
+  }, [controlsVisible]);
 
   const toggleFullscreen = useCallback(() => {
     if (Platform.OS !== 'web' || typeof document === 'undefined') return;
@@ -407,6 +436,7 @@ export default function PlayerScreen() {
 
   return (
     <View style={styles.root}>
+      <StatusBar hidden animated />
       <VideoPlayer
         ref={playerRef}
         url={activeStream.link}

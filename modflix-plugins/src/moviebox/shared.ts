@@ -489,26 +489,32 @@ export async function getDetailH5(
   subjectId: string,
   providerContext: ProviderContext,
   signal?: AbortSignal
-): Promise<{ subject: any; resource: any } | null> {
-  try {
-    let qs = '';
-    if (detailPath) qs = `detailPath=${encodeURIComponent(detailPath)}`;
-    else if (subjectId) qs = `subjectId=${encodeURIComponent(subjectId)}`;
-    else return null;
+): Promise<{ subject: any; resource: any; stars: any[]; metadata: any } | null> {
+  const attempts: string[] = [];
+  if (detailPath) attempts.push(`detailPath=${encodeURIComponent(detailPath)}`);
+  if (subjectId) attempts.push(`subjectId=${encodeURIComponent(subjectId)}`);
+  if (attempts.length === 0) return null;
 
-    const json = await h5ApiJson('GET', `/wefeed-h5api-bff/detail?${qs}`, providerContext, {
-      detailPath: detailPath || undefined,
-      signal,
-      timeoutMs: 12000,
-    });
-    if (json?.code !== 0 || !json?.data?.subject) return null;
-    return {
-      subject: json.data.subject,
-      resource: json.data.resource || {},
-    };
-  } catch {
-    return null;
+  for (const qs of attempts) {
+    try {
+      const json = await h5ApiJson('GET', `/wefeed-h5api-bff/detail?${qs}`, providerContext, {
+        detailPath: detailPath || undefined,
+        signal,
+        timeoutMs: 12000,
+      });
+      if (json?.code === 0 && json?.data?.subject) {
+        return {
+          subject: json.data.subject,
+          resource: json.data.resource || {},
+          stars: Array.isArray(json.data.stars) ? json.data.stars : [],
+          metadata: json.data.metadata || {},
+        };
+      }
+    } catch {
+      // Try next identifier fallback
+    }
   }
+  return null;
 }
 
 // TV BFF signed fallback (returns clean streams when H5 returns preview/trap clips)

@@ -312,10 +312,11 @@ export default function HomeScreen() {
           <SmartImage
             key={`amb-${ambientUri}`}
             uri={ambientUri}
+            maxWidth={360}
             style={[StyleSheet.absoluteFill, { opacity: heroStyle === 'card' ? 0.36 : 0.2 }]}
             contentFit="cover"
             blurRadius={Platform.OS === 'web' ? 50 : 28}
-            transition={600}
+            transition={350}
           />
           <ScrimGradient
             colors={[rgbaFromHex(theme.bg, 0.14), rgbaFromHex(theme.bg, 0.72), theme.bg]}

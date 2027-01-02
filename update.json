@@ -1,8 +1,8 @@
 {
-  "version": "1.0.6",
-  "versionCode": 7,
+  "version": "1.0.7",
+  "versionCode": 8,
   "force": false,
-  "title": "ModFlix v1.0.6 Update",
-  "changelog": "• MovieBox-only built-in engine: removed Castle VIP & unused plugins for a cleaner, faster app\n• Improved MovieBox failover (dynamic Origin/Referer matching on H5_API_BASE) and dynamic year fallback\n• Polished Home UX: floating translucent top bar with MovieBox badge & 1-tap Search, soft hero top scrim, description snippet, Continue Watching count, and clean Top 10 Today\n• Polished Search & Discover: Trending Searches quick chips, clean Category/Genre dropdowns, and working Retry on error\n• Streamlined Details, Player, Library & Settings with cleaner labels and updated website (flix-dlp.github.io/modflix)",
+  "title": "ModFlix v1.0.7 Update",
+  "changelog": "• Fixed Details page reliability: robust link parsing, subjectId fallback, explicit retryable error handling, and always-visible Back button while loading\n• Fixed Cast & Crew photos and roles on Details (now properly reads MovieBox stars)\n• True Immersive Fullscreen Player: hides Android status bar (time, notifications, battery) and navigation bar (back/home/recents) over the video stream\n• 3x-5x Faster Image Loading: native MovieBox CDN WebP resizing + Cloudflare wsrv.nl fallback + high priority Hero/Details loading",
   "downloadUrl": "https://github.com/flix-dlp/modflix/releases/latest"
 }

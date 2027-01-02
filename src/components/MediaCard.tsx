@@ -119,9 +119,10 @@ export function MediaCard({
         {item.image && !imgFailed ? (
           <SmartImage
             uri={item.image}
+            maxWidth={Math.max(280, Math.round(width * 2.2))}
             style={styles.poster}
             contentFit="cover"
-            transition={260}
+            transition={160}
             onFinalError={() => setImgFailed(true)}
           />
         ) : (

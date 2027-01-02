@@ -73,9 +73,10 @@ export function ContinueCard({
         {item.image ? (
           <SmartImage
             uri={item.image}
+            maxWidth={540}
             style={StyleSheet.absoluteFill}
             contentFit="cover"
-            transition={200}
+            transition={160}
           />
         ) : null}
 

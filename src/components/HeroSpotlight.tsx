@@ -92,9 +92,11 @@ export function HeroSpotlight({
             <SmartImage
               key={hero.link}
               uri={hero.background || hero.image}
+              maxWidth={960}
+              priority="high"
               style={StyleSheet.absoluteFill}
               contentFit="cover"
-              transition={450}
+              transition={260}
             />
           ) : null}
         </Pressable>

@@ -41,19 +41,33 @@ export async function getMeta({
   link: string;
   providerContext: ProviderContext;
 }): Promise<Info> {
-  const parsed = parseJsonSafe(link);
-  const subjectId = String(parsed?.subjectId || '').trim();
-  const detailPath = String(parsed?.detailPath || link || '').trim();
+  const rawLink = String(link || '').trim();
+  const parsed = parseJsonSafe(rawLink);
+
+  // Robust extraction even if URL serialization corrupted title characters inside JSON
+  const subjectIdMatch = rawLink.match(/"subjectId"\s*:\s*"([^"]+)"/);
+  const detailPathMatch = rawLink.match(/"detailPath"\s*:\s*"([^"]+)"/);
+  const subjectTypeMatch = rawLink.match(/"subjectType"\s*:\s*(\d+)/);
+
+  const subjectId = String(parsed?.subjectId || subjectIdMatch?.[1] || '').trim();
+  const looksLikeJson = rawLink.startsWith('{') || rawLink.includes('"detailPath"');
+  const detailPath = String(
+    parsed?.detailPath || detailPathMatch?.[1] || (looksLikeJson ? '' : rawLink)
+  ).trim();
   const fallbackTitle = String(parsed?.title || 'Untitled');
 
   const detail = await getDetailH5(detailPath, subjectId, providerContext);
-  const subj = detail?.subject || {};
-  const resource = detail?.resource || {};
+  if (!detail?.subject) {
+    throw new Error('Could not load details from MovieBox. Please retry.');
+  }
+
+  const subj = detail.subject;
+  const resource = detail.resource || {};
 
   const title = String(subj.title || fallbackTitle);
   const effSubjectId = String(subj.subjectId || subjectId);
   const effDetailPath = String(subj.detailPath || detailPath);
-  const sType = Number(subj.subjectType ?? parsed?.subjectType ?? 1);
+  const sType = Number(subj.subjectType ?? parsed?.subjectType ?? subjectTypeMatch?.[1] ?? 1);
   const isSeries = sType === 2;
   const poster = extractPoster(subj);
   const image = extractBackdrop(subj) || poster;
@@ -122,11 +136,13 @@ export async function getMeta({
     });
   }
 
-  const stars = Array.isArray(detail?.subject?.stars)
-    ? detail.subject.stars
-    : Array.isArray((detail as any)?.stars)
-      ? (detail as any).stars
-      : [];
+  const stars = Array.isArray(detail?.stars) && detail.stars.length > 0
+    ? detail.stars
+    : Array.isArray(detail?.subject?.stars) && detail.subject.stars.length > 0
+      ? detail.subject.stars
+      : Array.isArray(detail?.subject?.staffList)
+        ? detail.subject.staffList
+        : [];
   const castDetails = stars
     .map((st: any) => ({
       name: String(st?.name || '').trim(),

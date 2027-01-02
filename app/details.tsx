@@ -156,9 +156,16 @@ export default function DetailsScreen() {
   const { width, height } = useWindowDimensions();
   const isTablet = width >= 820;
 
-  const params = useLocalSearchParams<{ provider?: string; link?: string; title?: string }>();
-  const providerParam = String(params.provider || '').trim();
-  const linkParam = String(params.link || '').trim();
+  const params = useLocalSearchParams<{
+    provider?: string | string[];
+    link?: string | string[];
+    title?: string | string[];
+  }>();
+  const rawProvider = Array.isArray(params.provider) ? params.provider[0] : params.provider;
+  const rawLink = Array.isArray(params.link) ? params.link[0] : params.link;
+  const rawTitle = Array.isArray(params.title) ? params.title[0] : params.title;
+  const providerParam = String(rawProvider || 'moviebox').trim() || 'moviebox';
+  const linkParam = String(rawLink || '').trim();
 
   const getEffectiveManifestUrl = useAppStore((s) => s.getEffectiveManifestUrl);
   const disabledProviderIds = useAppStore((s) => s.disabledProviderIds);
@@ -259,7 +266,7 @@ export default function DetailsScreen() {
       setEpisodes([]);
       setGroupIdx(0);
 
-      if (!providerParam || !linkParam || providerParam.startsWith('addon:')) {
+      if (!linkParam) {
         setError('Open this title from Home or Search.');
         setLoading(false);
         return;
@@ -333,7 +340,7 @@ export default function DetailsScreen() {
     };
   }, [meta, pluginEntry, groupIdx, getEffectiveManifestUrl]);
 
-  const title = meta?.title || String(params.title || 'Details');
+  const title = meta?.title || String(rawTitle || 'Details');
   const mediaType: 'movie' | 'series' = meta?.type || 'movie';
   const backdropUri = meta?.image || meta?.poster || '';
   const posterUri = meta?.poster || backdropUri;
@@ -567,7 +574,7 @@ export default function DetailsScreen() {
     });
     upsertDownload(record);
     flashToast(
-      `1DM started (${record.threads}T · ${record.mode === 'hls' ? 'HLS' : 'Direct'}) → Library`
+      `Download started (${record.threads}T · ${record.mode === 'hls' ? 'HLS' : 'Direct'}) → Library`
     );
     await startStreamDownload({
       record,
@@ -925,6 +932,7 @@ export default function DetailsScreen() {
         <View pointerEvents="none" style={styles.ambientWrap}>
           <SmartImage
             uri={backdropUri}
+            maxWidth={720}
             style={[StyleSheet.absoluteFill, { opacity: 0.2 }]}
             contentFit="cover"
             blurRadius={Platform.OS === 'web' ? 56 : 32}
@@ -980,10 +988,12 @@ export default function DetailsScreen() {
             {backdropUri ? (
               <SmartImage
                 uri={backdropUri}
+                maxWidth={960}
+                priority="high"
                 style={StyleSheet.absoluteFill}
                 contentFit="cover"
                 blurRadius={backdropUri === posterUri ? (Platform.OS === 'web' ? 18 : 10) : 0}
-                transition={320}
+                transition={220}
               />
             ) : null}
             <ScrimGradient
@@ -1015,9 +1025,11 @@ export default function DetailsScreen() {
                 {posterUri ? (
                   <SmartImage
                     uri={posterUri}
+                    maxWidth={360}
+                    priority="high"
                     style={styles.fillImg}
                     contentFit="cover"
-                    transition={260}
+                    transition={180}
                   />
                 ) : (
                   <Film size={28} color={theme.textSubtle} />
@@ -1126,7 +1138,7 @@ export default function DetailsScreen() {
                 <Pressable
                   style={({ pressed }) => [styles.utilityItem, pressed && { opacity: 0.65 }]}
                   onPress={handleOpenDownload}
-                  accessibilityLabel="1DM Download"
+                  accessibilityLabel="Download"
                 >
                   <View
                     style={[
@@ -1631,6 +1643,7 @@ export default function DetailsScreen() {
                             {ep.thumbnail || backdropUri ? (
                               <SmartImage
                                 uri={ep.thumbnail || backdropUri}
+                                maxWidth={420}
                                 style={styles.fillImg}
                                 contentFit="cover"
                               />
@@ -1737,6 +1750,7 @@ export default function DetailsScreen() {
                         {person.avatar ? (
                           <SmartImage
                             uri={person.avatar}
+                            maxWidth={160}
                             style={styles.fillImg}
                             contentFit="cover"
                           />
@@ -1762,45 +1776,48 @@ export default function DetailsScreen() {
         </ScrollView>
       )}
 
-      {/* Floating Glass Top Bar */}
-      {!loading && !error ? (
+      {/* Floating Glass Top Bar (always show Back button even during loading so users are never stuck) */}
+      {!error ? (
         <View
           pointerEvents="box-none"
           style={[
             styles.floatingTopBar,
             {
               paddingTop: Math.max(insets.top, 10) + 4,
-              backgroundColor: headerSolid ? rgbaFromHex(theme.bg, 0.9) : 'transparent',
-              borderBottomColor: headerSolid ? theme.cardBorder : 'transparent',
-              borderBottomWidth: headerSolid ? 1 : 0,
+              backgroundColor: headerSolid && !loading ? rgbaFromHex(theme.bg, 0.9) : 'transparent',
+              borderBottomColor: headerSolid && !loading ? theme.cardBorder : 'transparent',
+              borderBottomWidth: headerSolid && !loading ? 1 : 0,
             },
-            headerSolid && Platform.OS === 'web'
+            headerSolid && !loading && Platform.OS === 'web'
               ? ({ backdropFilter: 'blur(20px)', WebkitBackdropFilter: 'blur(20px)' } as any)
               : null,
           ]}
         >
-          <Pressable style={styles.glassOrb} onPress={goBackSafe}>
+          <Pressable style={styles.glassOrb} onPress={goBackSafe} accessibilityLabel="Go Back">
             <ArrowLeft size={19} color="#FFFFFF" />
           </Pressable>
-          {headerSolid ? (
+          {headerSolid && !loading ? (
             <Text style={styles.stickyTitle} numberOfLines={1}>
               {title}
             </Text>
           ) : (
             <View style={{ flex: 1 }} />
           )}
-          <Pressable
-            style={[
-              styles.glassOrb,
-              epSearchOpen && { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder },
-            ]}
-            onPress={() => {
-              if (mediaType === 'series') setEpSearchOpen((v) => !v);
-              else router.push('/search');
-            }}
-          >
-            <Search size={17} color={epSearchOpen ? theme.accentBright : '#FFFFFF'} />
-          </Pressable>
+          {!loading ? (
+            <Pressable
+              style={[
+                styles.glassOrb,
+                epSearchOpen && { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder },
+              ]}
+              onPress={() => {
+                if (mediaType === 'series') setEpSearchOpen((v) => !v);
+                else router.push('/search');
+              }}
+              accessibilityLabel={mediaType === 'series' ? 'Search episodes' : 'Search'}
+            >
+              <Search size={17} color={epSearchOpen ? theme.accentBright : '#FFFFFF'} />
+            </Pressable>
+          ) : null}
         </View>
       ) : null}
 
@@ -1912,6 +1929,7 @@ export default function DetailsScreen() {
                 {posterUri || backdropUri ? (
                   <SmartImage
                     uri={posterUri || backdropUri}
+                    maxWidth={180}
                     style={styles.fillImg}
                     contentFit="cover"
                   />
@@ -2348,7 +2366,7 @@ export default function DetailsScreen() {
                             e.stopPropagation?.();
                             handleDownloadStream(s);
                           }}
-                          accessibilityLabel={isHlsStream(s) ? '1DM HLS Download' : '1DM Download'}
+                          accessibilityLabel={isHlsStream(s) ? 'Download HLS' : 'Download'}
                         >
                           {downloads.some((d) => d.url === s.link && d.status === 'completed') ? (
                             <Check size={14} color={theme.emerald} strokeWidth={2.8} />

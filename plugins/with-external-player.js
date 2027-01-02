@@ -10,7 +10,14 @@ const MODULE_KT = `package com.flixdlp.modflix
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.graphics.Color
 import android.net.Uri
+import android.os.Build
+import android.view.View
+import android.view.WindowManager
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
@@ -81,6 +88,67 @@ class ExternalPlayerModule(private val reactContext: ReactApplicationContext) :
       promise.reject("NO_PLAYER", "No video player app found. Install VLC, MX Player, or mpv.")
     } catch (e: Exception) {
       promise.reject("OPEN_FAILED", e.message ?: "Failed to launch external video player")
+    }
+  }
+
+  @ReactMethod
+  fun setImmersiveMode(enabled: Boolean, promise: Promise) {
+    val activity = reactContext.currentActivity
+    if (activity == null) {
+      promise.resolve(false)
+      return
+    }
+    activity.runOnUiThread {
+      try {
+        val window = activity.window
+        WindowCompat.setDecorFitsSystemWindows(window, !enabled)
+
+        if (enabled) {
+          window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
+          window.statusBarColor = Color.TRANSPARENT
+          window.navigationBarColor = Color.TRANSPARENT
+          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val lp = window.attributes
+            lp.layoutInDisplayCutoutMode =
+              WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            window.attributes = lp
+          }
+          val controller = WindowCompat.getInsetsController(window, window.decorView)
+          controller.systemBarsBehavior =
+            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+          controller.hide(WindowInsetsCompat.Type.systemBars())
+
+          @Suppress("DEPRECATION")
+          if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            window.decorView.systemUiVisibility = (
+              View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                or View.SYSTEM_UI_FLAG_FULLSCREEN
+            )
+          }
+        } else {
+          window.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
+          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val lp = window.attributes
+            lp.layoutInDisplayCutoutMode =
+              WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT
+            window.attributes = lp
+          }
+          val controller = WindowCompat.getInsetsController(window, window.decorView)
+          controller.show(WindowInsetsCompat.Type.systemBars())
+
+          @Suppress("DEPRECATION")
+          if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_VISIBLE
+          }
+        }
+        promise.resolve(true)
+      } catch (e: Exception) {
+        promise.resolve(false)
+      }
     }
   }
 }
